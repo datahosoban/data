@@ -4839,7 +4839,16 @@ body.dark table.dwg-tbl tr.dwg-fresh td { background: #2a2414; }
 .qt-col { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
 .qt-col > .qt-stage { flex: 0 0 auto; }
 .qt-stage.st2b { --st-c: #0284c7; }
-.qt-par > .qt-stage.st3 { align-self: start; }
+.qt-par > .qt-stage.st2 { align-self: start; }
+.qt-col > .qt-gut2 { display: none; }
+@media (min-width: 761px) {
+  .qt-flow.has-td { max-width: 920px; }
+  .qt-flow.has-td .qt-par { grid-template-columns: minmax(0, 1fr) var(--bw) minmax(0, 1fr) var(--bw) minmax(0, 1fr); }
+  .qt-flow.has-td .qt-col { display: contents; }
+  .qt-flow.has-td .qt-col > .qt-gut2 { display: block; }
+  .qt-flow.has-td .qt-par > .qt-stage.st2 { align-self: stretch; }
+  .qt-flow.has-td .qt-par .qt-main > b { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.25; }
+}
 .qt-flow { --gut: 24px; }
 @media (max-width: 760px) { .qt-flow { --gut: 16px; } .qt-col { gap: 16px; } .qt-par .qt-col .qt-stage { flex: 0 0 auto; } }
 /* Tổng quan: 8 thẻ trên 1 hàng (máy tính) */
@@ -14776,7 +14785,7 @@ th { font-weight: 600; }
         <div class="qt-sum-it ok"><b>${doneCnt}</b><span>Hoàn thành</span></div>
       </div>
 
-      <div class="qt-flow">
+      <div class="qt-flow ${(b8 || b9) ? 'has-td' : ''}">
         ${qtStage(5, 'Hậu kiểm', null, 'st5', `
           <div class="qt-post">
             <button type="button" class="qt-post-it" data-jump-post="pending_assign"><b>${postPending}</b><span>Chờ BP QS nhận</span></button>
@@ -14796,21 +14805,22 @@ th { font-weight: 600; }
         <div class="qt-gap" data-gap="up"></div>
 
         <div class="qt-par">
-          <div class="qt-col">
           ${qtStage(2, 'Hiện trường', slaOf(b3) + slaOf(b4), 'st2 hb', `
             ${qtNode(b4)}
             ${qtLink('Giao kiểm tra', true, 'Trình duyệt')}
             ${qtNode(b3)}`)}
+          <div class="qt-gut" aria-hidden="true"></div>
+          <div class="qt-col">
+          ${qtStage(3, 'Bộ phận QS', slaOf(b5) + slaOf(b6), 'st3 hb', `
+            ${qtNode(b6)}
+            ${qtLink('Giao kiểm tra', true, 'Trình duyệt')}
+            ${qtNode(b5)}`)}
+          ${(b8 || b9) ? '<div class="qt-gut qt-gut2" aria-hidden="true"></div>' : ''}
           ${(b8 || b9) ? qtStage(2, 'Trắc đạc', slaOf(b8) + slaOf(b9), 'st2b hb', `
             ${qtNode(b9)}
             ${b8 && b9 ? qtLink('Giao kiểm tra', true, 'Trình duyệt') : ''}
             ${qtNode(b8)}`) : ''}
           </div>
-          <div class="qt-gut" aria-hidden="true"></div>
-          ${qtStage(3, 'Bộ phận QS', slaOf(b5) + slaOf(b6), 'st3 hb', `
-            ${qtNode(b6)}
-            ${qtLink('Giao kiểm tra', true, 'Trình duyệt')}
-            ${qtNode(b5)}`)}
         </div>
 
         <div class="qt-gap" data-gap="low"></div>
@@ -14877,50 +14887,109 @@ th { font-weight: 600; }
       };
       const label = (x, y, txt, anchor, col) => { out += `<text x="${x}" y="${y}" text-anchor="${anchor}" class="qt-lbl" fill="${col}">${esc(txt)}</text>`; };
       const cx = W / 2;
-      // 1. Hành chính → Quản trị (chuyển thẳng)
-      if (n2 && n7) {
-        line([[cx, n2.t], [cx, n7.b]], cLn, { dash: true });
-        if (gD) label(cx + 5, gD.cy + 3.5, 'Thẳng Quản trị', 'start', cLn);
-      }
-      // 2. Hành chính → Quản lý Hiện trường / Quản lý QS (đi theo lề ngoài, vào đúng khối Quản lý)
-      if (n2 && n4 && sHT) {
-        const gL = Math.max(3, sHT.l / 3);
-        // Hành chính → Quản lý Trắc đạc (cùng lề trái, nhánh rẽ vào khối Trắc đạc)
-        if (n9) line([[n2.l, n2.cy], [gL, n2.cy], [gL, n9.cy + 4], [n9.l, n9.cy + 4]], cTD);
-        line([[n2.l, n2.cy], [gL, n2.cy], [gL, n4.cy], [n4.l, n4.cy]], cHT);
-        if (gD) label(gL + 5, gD.cy + 3.5, n9 ? (phone ? 'Giao HT · TĐ' : 'Giao Hiện trường · Trắc đạc') : (phone ? 'Giao HT' : 'Giao Hiện trường'), 'start', cHT);
-      }
-      // Quản lý Trắc đạc → Quản trị (theo lề trái, phía trong) và → Quản lý QS (qua khe giữa)
-      if (n9 && n7 && sHT) {
-        const gL2 = Math.max(4, sHT.l * 0.72);
-        line([[n9.l, n9.cy - 5], [gL2, n9.cy - 5], [gL2, n7.cy + 5], [n7.l, n7.cy + 5]], cMg, { halo: true });
-      }
-      if (n9 && n6) {
-        const xg = cx + (phone ? 6 : 9);
-        line([[n9.r, n9.cy], [xg, n9.cy], [xg, n6.cy + 6], [n6.l, n6.cy + 6]], cQS, { halo: true });
-      }
-      if (n2 && n6 && sQS) {
-        const gR = Math.min(W - 3, (W + sQS.r) / 2);
-        line([[n2.r, n2.cy], [gR, n2.cy], [gR, n6.cy], [n6.r, n6.cy]], cQS);
-        if (gD) label(gR - 5, gD.cy + 3.5, phone ? 'Giao QS' : 'Giao Bộ phận QS', 'end', cQS);
-      }
-      // 3. Quản lý HT / Quản lý QS → Quản trị
-      if (n4 && n7) {
-        const x1 = Math.min(n4.l + 12, n7.l - 10);
-        line([[x1, n4.t], [x1, n7.cy], [n7.l, n7.cy]], cMg);
-        if (gU) label(x1 + 5, gU.cy + 3.5, 'Trình Quản trị', 'start', cMg);
-      }
-      if (n6 && n7) {
-        const x2 = Math.max(n6.r - 12, n7.r + 10);
-        line([[x2, n6.t], [x2, n7.cy], [n7.r, n7.cy]], cMg);
-        if (gU) label(x2 - 5, gU.cy + 3.5, 'Trình Quản trị', 'end', cMg);
-      }
-      // 4. Quản lý HT → Quản lý QS (vắt qua đường chuyển thẳng)
-      if (n4 && n6) {
-        const y = Math.round(Math.min(n4.cy, n6.cy));
-        line([[n4.r, y], [n6.l, y]], cQS, { halo: true });
-        if (!phone && n6.l - n4.r >= 40) {
-          out += `<text x="${(n4.r + n6.l) / 2}" y="${y - 6}" text-anchor="middle" class="qt-lbl" fill="${cQS}">sang QS</text>`;
+      // Trắc đạc cùng hàng với QS (máy tính): Hiện trường | QS | Trắc đạc
+      const rowTD = !!(n9 && n6 && sTD && sQS && sHT && Math.abs(n9.cy - n6.cy) < 40);
+      if (rowTD) {
+        const g1 = (sHT.r + sQS.l) / 2, g2 = (sQS.r + sTD.l) / 2;
+        // Hành chính → Quản trị (chuyển thẳng) qua khe Hiện trường | QS
+        if (n2 && n7) {
+          line([[g1, n2.t], [g1, n7.b]], cLn, { dash: true });
+          if (gD) label(g1 + 5, gD.cy + 3.5, 'Thẳng Quản trị', 'start', cLn);
+        }
+        // Hành chính → Quản lý Hiện trường (lề trái)
+        if (n2 && n4) {
+          const gL = Math.max(3, sHT.l / 2);
+          line([[n2.l, n2.cy], [gL, n2.cy], [gL, n4.cy], [n4.l, n4.cy]], cHT);
+          if (gD) label(gL + 5, gD.cy + 3.5, 'Giao Hiện trường', 'start', cHT);
+        }
+        // Hành chính → Quản lý QS (khe QS | Trắc đạc)
+        if (n2) {
+          line([[g2, n2.t], [g2, n6.cy + 7], [n6.r, n6.cy + 7]], cQS);
+          if (gD) label(g2 + 5, gD.cy + 3.5, 'Giao Bộ phận QS', 'start', cQS);
+        }
+        // Hành chính → Quản lý Trắc đạc (lề phải)
+        if (n2) {
+          const gR = Math.min(W - 3, (W + sTD.r) / 2);
+          line([[n2.r, n2.cy], [gR, n2.cy], [gR, n9.cy], [n9.r, n9.cy]], cTD);
+          if (gD) label(gR - 5, gD.cy + 3.5, 'Giao Trắc đạc', 'end', cTD);
+        }
+        // Quản lý HT → Quản trị
+        if (n4 && n7) {
+          const x1 = Math.min(n4.l + 12, n7.l - 10);
+          line([[x1, n4.t], [x1, n7.cy], [n7.l, n7.cy]], cMg);
+          if (gU) label(x1 + 5, gU.cy + 3.5, 'Trình Quản trị', 'start', cMg);
+        }
+        // Quản lý QS → Quản trị (đi thẳng lên)
+        if (n7) {
+          const xq = Math.min(n6.r - 24, n7.r - 24);
+          line([[xq, n6.t], [xq, n7.b]], cMg);
+          if (gU) label(xq - 5, gU.cy + 3.5, 'Trình Quản trị', 'end', cMg);
+        }
+        // Quản lý Trắc đạc → Quản trị
+        if (n7) {
+          const x3 = Math.max(n9.r - 12, n7.r + 10);
+          line([[x3, n9.t], [x3, n7.cy], [n7.r, n7.cy]], cMg);
+          if (gU) label(x3 - 5, gU.cy + 3.5, 'Trình Quản trị', 'end', cMg);
+        }
+        // Quản lý HT → Quản lý QS, Quản lý Trắc đạc → Quản lý QS
+        if (n4) {
+          const y = Math.round(Math.min(n4.cy, n6.cy));
+          line([[n4.r, y], [n6.l, y]], cQS, { halo: true });
+          if (n6.l - n4.r >= 40) out += `<text x="${(n4.r + n6.l) / 2}" y="${y - 6}" text-anchor="middle" class="qt-lbl" fill="${cQS}">sang QS</text>`;
+        }
+        {
+          const y = Math.round(n6.cy - 6);
+          line([[n9.l, y], [n6.r, y]], cQS, { halo: true });
+          if (n9.l - n6.r >= 40) out += `<text x="${(n6.r + n9.l) / 2}" y="${y - 6}" text-anchor="middle" class="qt-lbl" fill="${cQS}">sang QS</text>`;
+        }
+      } else {
+        // 1. Hành chính → Quản trị (chuyển thẳng)
+        if (n2 && n7) {
+          line([[cx, n2.t], [cx, n7.b]], cLn, { dash: true });
+          if (gD) label(cx + 5, gD.cy + 3.5, 'Thẳng Quản trị', 'start', cLn);
+        }
+        // 2. Hành chính → Quản lý Hiện trường / Quản lý QS (đi theo lề ngoài, vào đúng khối Quản lý)
+        if (n2 && n4 && sHT) {
+          const gL = Math.max(3, sHT.l / 2);
+          line([[n2.l, n2.cy], [gL, n2.cy], [gL, n4.cy], [n4.l, n4.cy]], cHT);
+          if (gD) label(gL + 5, gD.cy + 3.5, phone ? 'Giao HT' : 'Giao Hiện trường', 'start', cHT);
+        }
+        if (n2 && n6 && sQS) {
+          const mR = W - sQS.r;
+          const gR = Math.min(W - 3, sQS.r + mR * (n9 ? 0.68 : 0.5));
+          // Hành chính → Quản lý Trắc đạc (cùng lề phải, nhánh rẽ vào khối Trắc đạc)
+          if (n9) line([[n2.r, n2.cy], [gR, n2.cy], [gR, n9.cy + 4], [n9.r, n9.cy + 4]], cTD);
+          line([[n2.r, n2.cy], [gR, n2.cy], [gR, n6.cy], [n6.r, n6.cy]], cQS);
+          if (gD) label(gR - 5, gD.cy + 3.5, n9 ? (phone ? 'Giao QS · TĐ' : 'Giao Bộ phận QS · Trắc đạc') : (phone ? 'Giao QS' : 'Giao Bộ phận QS'), 'end', cQS);
+          // Quản lý Trắc đạc → Quản trị (theo lề phải, phía trong)
+          if (n9 && n7) {
+            const gR2 = Math.min(W - 4, sQS.r + mR * 0.3);
+            line([[n9.r, n9.cy - 5], [gR2, n9.cy - 5], [gR2, n7.cy + 9], [n7.r, n7.cy + 9]], cMg, { halo: true });
+          }
+        }
+        // Quản lý Trắc đạc → Quản lý QS (đi lên theo khe giữa, vào cạnh trái Quản lý QS)
+        if (n9 && n6) {
+          const xg = cx + (phone ? 6 : 9);
+          line([[n9.l, n9.cy], [xg, n9.cy], [xg, n6.cy + 6], [n6.l, n6.cy + 6]], cQS, { halo: true });
+        }
+        // 3. Quản lý HT / Quản lý QS → Quản trị
+        if (n4 && n7) {
+          const x1 = Math.min(n4.l + 12, n7.l - 10);
+          line([[x1, n4.t], [x1, n7.cy], [n7.l, n7.cy]], cMg);
+          if (gU) label(x1 + 5, gU.cy + 3.5, 'Trình Quản trị', 'start', cMg);
+        }
+        if (n6 && n7) {
+          const x2 = Math.max(n6.r - 12, n7.r + 10);
+          line([[x2, n6.t], [x2, n7.cy], [n7.r, n7.cy]], cMg);
+          if (gU) label(x2 - 5, gU.cy + 3.5, 'Trình Quản trị', 'end', cMg);
+        }
+        // 4. Quản lý HT → Quản lý QS (vắt qua đường chuyển thẳng)
+        if (n4 && n6) {
+          const y = Math.round(Math.min(n4.cy, n6.cy));
+          line([[n4.r, y], [n6.l, y]], cQS, { halo: true });
+          if (!phone && n6.l - n4.r >= 40) {
+            out += `<text x="${(n4.r + n6.l) / 2}" y="${y - 6}" text-anchor="middle" class="qt-lbl" fill="${cQS}">sang QS</text>`;
+          }
         }
       }
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
