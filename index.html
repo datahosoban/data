@@ -1817,13 +1817,17 @@ table.ho-tbl tfoot td {
 }
 .tree-extra-row .tree-node { width: min(320px, 100%); }
 /* ===== Quy trình hồ sơ (sơ đồ tóm tắt, luồng từ dưới lên) ===== */
-.qt-sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; max-width: 600px; margin: 0 auto 10px; }
+.qt-sum { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; max-width: 740px; margin: 0 auto 10px; }
 .qt-sum-it { background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 4px; text-align: center; box-shadow: var(--shadow-sm); min-width: 0; }
 .qt-sum-it b { display: block; font-size: 15px; line-height: 1.15; color: var(--brand); font-variant-numeric: tabular-nums; }
 .qt-sum-it b small { font-size: 10px; font-weight: 500; }
 .qt-sum-it span { display: block; font-size: 10px; color: var(--ink3); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .qt-sum-it.teal b { color: var(--teal); }
 .qt-sum-it.ok b { color: var(--good); }
+.qt-sum-it.late b { color: #dc2626; }
+.qt-sum-it.late:not(.zero) { border-color: rgba(220, 38, 38, .35); background: rgba(254, 226, 226, .45); }
+body.dark .qt-sum-it.late b { color: #fca5a5; }
+body.dark .qt-sum-it.late:not(.zero) { background: rgba(220, 38, 38, .14); }
 .qt-flow { --bw: 54px; --pg: 0px; --gut: 14px; --mid: 36px; --ln: #94a3b8; position: relative; max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; align-items: stretch; padding: 0 var(--gut) 6px; box-sizing: border-box; }
 .qt-flow > .qt-mid { margin-inline: var(--mid); }
 .qt-flow > .qt-stage, .qt-par { position: relative; z-index: 1; }
@@ -4931,6 +4935,43 @@ body.dark table.dwg-tbl tr.dwg-fresh td { background: #2a2414; }
 }
 .qp-head-r > .hz-pill { max-width: 100%; }
 .qp-head-r { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.sla-dh { display: flex; align-items: center; gap: 6px; }
+.sla-dh input { flex: 1 1 0; min-width: 0; }
+.sla-dh i { font-style: normal; font-size: 12.4px; color: var(--muted); flex: 0 0 auto; }
+/* Ban lãnh đạo 2 cấp trên sơ đồ */
+.qt-mg2 { display: block; }
+.qt-mg2.two { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+.qt-mg2.two > .qt-node { margin: 0; min-width: 0; }
+/* Trưởng Ban QLDA ở trên, Phó Ban QLDA ở dưới; giữa là dấu chuyển qua lại */
+.qt-mg2-x { align-self: center; font-size: 12px; line-height: 1; color: #d97706; font-weight: 700; padding: 3px 0; }
+/* Popup chuyển Hồ sơ giữa 4 Quản lý */
+.mx-wrap { position: relative; display: inline-flex; }
+.mx-pop { position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 80; width: min(340px, calc(100vw - 32px)); padding: 12px; border-radius: 14px; background: var(--surface); border: 1px solid #c4b5fd; box-shadow: 0 18px 40px rgba(15, 23, 42, .22), 0 3px 8px rgba(15, 23, 42, .08); animation: mxIn .14s ease-out; }
+.mx-pop.down { bottom: auto; top: calc(100% + 8px); }
+.mx-pop.right { left: auto; right: 0; }
+.mx-pop[hidden] { display: none; }
+@keyframes mxIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.mx-head { display: flex; flex-direction: column; margin-bottom: 9px; }
+.mx-head b { font-size: 13.2px; font-weight: 600; color: var(--ink); }
+.mx-head small { font-size: 11.2px; color: var(--muted); }
+.mx-list { display: flex; flex-direction: column; gap: 6px; }
+.mx-opt { font: inherit; display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; padding: 7px 9px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; transition: border-color .15s, background .15s, box-shadow .15s; }
+.mx-opt:hover { border-color: color-mix(in srgb, var(--mx-c) 45%, var(--line)); }
+.mx-opt.on { border-color: var(--mx-c); background: color-mix(in srgb, var(--mx-c) 8%, var(--surface)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--mx-c) 14%, transparent); }
+.mx-code { flex: 0 0 auto; font-style: normal; font-size: 10.6px; font-weight: 700; color: #fff; background: var(--mx-c); border-radius: 6px; padding: 2px 6px; }
+.mx-txt { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.mx-txt b { font-size: 12.6px; font-weight: 600; }
+.mx-txt small { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mx-chk { flex: 0 0 auto; width: 16px; height: 16px; border-radius: 50%; border: 2px solid #cbd5e1; }
+.mx-opt.on .mx-chk { border-color: var(--mx-c); background: radial-gradient(circle, var(--mx-c) 45%, transparent 50%); }
+.mx-people { margin: -2px 0 2px 34px; padding: 7px 9px; border-radius: 9px; background: color-mix(in srgb, var(--mx-c) 6%, transparent); border: 1px dashed color-mix(in srgb, var(--mx-c) 38%, transparent); display: flex; flex-direction: column; gap: 4px; max-height: 150px; overflow: auto; }
+.mx-people[hidden] { display: none; }
+.mx-people-h { font-size: 10.8px; color: var(--muted); margin-bottom: 1px; }
+.mx-person { display: flex; align-items: center; gap: 7px; font-size: 12.4px; cursor: pointer; }
+.mx-person input { width: 15px; height: 15px; margin: 0; accent-color: var(--mx-c); flex: 0 0 auto; }
+.mx-note { width: 100%; height: 32px; margin-top: 9px; font-size: 12.4px; }
+.mx-acts { display: flex; justify-content: flex-end; gap: 6px; margin-top: 9px; }
+.mx-acts .btn[disabled] { opacity: .5; cursor: not-allowed; }
 .qp-dest { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0; }
 .qp-dest-btn { font: inherit; display: flex; align-items: center; gap: 7px; text-align: left; padding: 5px 10px; border-radius: 11px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; transition: border-color .15s, box-shadow .15s, background .15s; }
 .qp-dest-btn:hover { border-color: #c4b5fd; }
@@ -5376,6 +5417,7 @@ th { font-weight: 600; }
       if (!Array.isArray(b.structure) || !b.structure.length) b.structure = defaultStructureTemplate();
       addSurveyToBoard(b);
       addSiteSplitToBoard(b);
+      addMgmtSplitToBoard(b);
     });
     // Mã tự tăng phải lớn hơn mọi mã đang có (tránh trùng mã → sửa/xóa nhầm, mất bản ghi)
     let maxId = 0;
@@ -5529,15 +5571,16 @@ th { font-weight: 600; }
     survey_mgr: { label: 'Quản lý Trắc đạc', pill: 'warn' },
     qs_staff: { label: 'Bộ phận QS', pill: 'teal' },
     qs_mgr: { label: 'Quản lý QS', pill: 'purple' },
-    mgmt: { label: 'Bộ phận Quản trị', pill: 'warn' },
+    mgmt: { label: 'Trưởng Ban QLDA', pill: 'warn' },
+    mgmt_deputy: { label: 'Phó Ban QLDA', pill: 'warn' },
     contractor: { label: 'Nhà thầu (Độc lập)', pill: 'ok' }
   };
-  const INTERNAL_ROLES = ['admin', 'admin_sub', 'admin_office', 'infra_mgr', 'site_infra', 'site_mgr', 'site_staff', 'survey_staff', 'survey_mgr', 'qs_staff', 'qs_mgr', 'mgmt'];
+  const INTERNAL_ROLES = ['admin', 'admin_sub', 'admin_office', 'infra_mgr', 'site_infra', 'site_mgr', 'site_staff', 'survey_staff', 'survey_mgr', 'qs_staff', 'qs_mgr', 'mgmt', 'mgmt_deputy'];
   // Các vai trò Admin (Admin chính, Admin phụ): luôn ẩn danh, chỉ Admin hệ thống (Admin chính) mới thấy
   const ADMIN_ROLES = ['admin', 'admin_sub'];
   const isAdminRole = (r) => ADMIN_ROLES.includes(r);
   // Bộ phận Quản trị và Admin phụ có cùng chức năng xác nhận
-  const isMgmtRole = (r) => r === 'mgmt' || r === 'admin_sub';
+  const isMgmtRole = (r) => r === 'mgmt' || r === 'mgmt_deputy' || r === 'admin_sub';
   const roleLabel = (r) => (ROLE_META[r] && ROLE_META[r].label) || r || '—';
   const rolePill = (r) => `<span class="pill ${(ROLE_META[r] && ROLE_META[r].pill) || 'neutral'}">${esc(roleLabel(r))}</span>`;
 
@@ -5556,7 +5599,8 @@ th { font-weight: 600; }
     qs_mgr_assign: { label: 'Chờ QL QS giao', pill: 'teal', zone: 3 },
     qs_staff: { label: 'BP QS kiểm tra', pill: 'teal', zone: 3 },
     qs_mgr_confirm: { label: 'Chờ QL QS duyệt', pill: 'teal', zone: 3 },
-    admin_dept_confirm: { label: 'Chờ Quản trị xác nhận', pill: 'warn', zone: 4 },
+    mgmt_deputy_confirm: { label: 'Chờ Phó Ban QLDA xác nhận', pill: 'warn', zone: 4 },
+    admin_dept_confirm: { label: 'Chờ Trưởng Ban QLDA xác nhận', pill: 'warn', zone: 4 },
     hc_return_result: { label: 'Chờ HC trả kết quả', pill: 'info', zone: 4 },
     returned: { label: 'Trả lại Nhà thầu bổ sung', pill: 'crit', zone: 1 },
     done: { label: 'Hoàn thành (Xong)', pill: 'ok', zone: 4 }
@@ -5568,7 +5612,22 @@ th { font-weight: 600; }
   const SITE_STAGES = ['infra_mgr_assign', 'site_infra', 'infra_mgr_confirm', 'site_mgr_assign', 'site_staff', 'site_mgr_confirm'];
   const SURVEY_STAGES = ['survey_mgr_assign', 'survey_staff', 'survey_mgr_confirm'];
   const QS_STAGES = ['qs_mgr_assign', 'qs_staff', 'qs_mgr_confirm'];
+  // Ban lãnh đạo 2 cấp: Trưởng Ban (B7) / Phó Ban (B12)
+  const MGMT_STAGES = ['admin_dept_confirm', 'mgmt_deputy_confirm'];
   const inStages = (r, list) => list.includes(r.stage);
+  // 4 Quản lý được luân chuyển Hồ sơ cho nhau
+  const MGR_XFER = {
+    infra: { role: 'infra_mgr', stage: 'infra_mgr_assign', dept: 'Quản lý GSHT Hạ tầng', short: 'QL GSHT Hạ tầng', code: 'B11', color: '#7e22ce', multi: true, stages: ['infra_mgr_assign', 'infra_mgr_confirm'] },
+    site: { role: 'site_mgr', stage: 'site_mgr_assign', dept: 'Quản lý GSHT Xây dựng', short: 'QL GSHT Xây dựng', code: 'B4', color: '#4f46e5', multi: true, stages: ['site_mgr_assign', 'site_mgr_confirm'] },
+    qs: { role: 'qs_mgr', stage: 'qs_mgr_assign', dept: 'Quản lý QS', short: 'Quản lý QS', code: 'B6', color: '#0f766e', multi: true, stages: ['qs_mgr_assign', 'qs_mgr_confirm'] },
+    survey: { role: 'survey_mgr', stage: 'survey_mgr_assign', dept: 'Quản lý Trắc đạc', short: 'QL Trắc đạc', code: 'B9', color: '#0369a1', multi: true, stages: ['survey_mgr_assign', 'survey_mgr_confirm'] }
+  };
+  const MGMT_LV = {
+    head: { role: 'mgmt', stage: 'admin_dept_confirm', dept: 'Trưởng Ban QLDA', short: 'Trưởng Ban QLDA', code: 'B7', color: '#d97706' },
+    deputy: { role: 'mgmt_deputy', stage: 'mgmt_deputy_confirm', dept: 'Phó Ban QLDA', short: 'Phó Ban QLDA', code: 'B12', color: '#ea580c', multi: true }
+  };
+  const MGMT_LV_OF = (st) => st === 'mgmt_deputy_confirm' ? 'deputy' : (st === 'admin_dept_confirm' ? 'head' : '');
+  const MGR_XFER_KEY_OF = (st) => Object.keys(MGR_XFER).find(k => MGR_XFER[k].stages.includes(st)) || '';
 
   const emptyColFilters = () => ({ q: '', doc_no: '', stage: '', contractor: '', doc_type: '', holder: '', post: '', scope: '' });
   // Phân loại Hồ sơ giao nhận: Hồ sơ Nhà thầu (mặc định) hoặc Hồ sơ Nội bộ (Nhà thầu không xem được)
@@ -5595,10 +5654,13 @@ th { font-weight: 600; }
     'Quản lý Trắc đạc',
     'Bộ phận QS',
     'Quản lý QS',
-    'Bộ phận Quản trị'
+    'Bộ phận Quản trị',
+    'Trưởng Ban QLDA',
+    'Phó Ban QLDA'
   ];
   const DEFAULT_TITLES = [
     'Trưởng ban QLDA',
+    'Phó ban QLDA',
     'Quản lý Hiện trường',
     'Quản lý QS',
     'Kỹ sư Hiện trường',
@@ -5629,6 +5691,30 @@ th { font-weight: 600; }
     if (Array.isArray(b.departments)) ['Quản lý GSHT Hạ tầng', 'GSHT Hạ tầng', 'Quản lý GSHT Xây dựng', 'GSHT Xây dựng'].forEach(d => { if (!b.departments.includes(d)) b.departments.push(d); });
     if (Array.isArray(b.titles)) ['Quản lý GSHT Hạ tầng', 'Quản lý GSHT Xây dựng', 'Kỹ sư GSHT Hạ tầng', 'Kỹ sư GSHT Xây dựng'].forEach(d => { if (!b.titles.includes(d)) b.titles.push(d); });
     b.site2_v1 = true;
+    return true;
+  }
+  const MGMT_DEPUTY_NODES = () => [
+    { id: 'B12', name: 'Phó Ban QLDA', role: 'mgmt_deputy', sla: 2, color: '#ea580c', approver: '', members: [], note: 'Phó Ban QLDA xác nhận đạt (chuyển HC trả kết quả) hoặc chuyển Trưởng Ban QLDA' }
+  ];
+  // Ban QLDA đang có: tách Bộ phận Quản trị thành 2 cấp Trưởng Ban (B7) / Phó Ban (B12) – chỉ 1 lần
+  function addMgmtSplitToBoard(b) {
+    if (!b || typeof b !== 'object') return false;
+    if (b.mgmt2_v1) {
+      if (Array.isArray(b.structure)) {
+        const n7 = b.structure.find(x => x.id === 'B7'); if (n7 && n7.name === 'Trưởng Ban') n7.name = 'Trưởng Ban QLDA';
+        const n12 = b.structure.find(x => x.id === 'B12'); if (n12 && n12.name === 'Phó Ban') n12.name = 'Phó Ban QLDA';
+      }
+      if (Array.isArray(b.departments)) b.departments = b.departments.map(d => d === 'Trưởng Ban' ? 'Trưởng Ban QLDA' : (d === 'Phó Ban' ? 'Phó Ban QLDA' : d));
+      return false;
+    }
+    if (Array.isArray(b.structure) && b.structure.length) {
+      const b7 = b.structure.find(x => x.id === 'B7');
+      if (b7 && (!b7.name || b7.name === 'Bộ phận Quản trị' || b7.name === 'Trưởng Ban')) b7.name = 'Trưởng Ban QLDA';
+      MGMT_DEPUTY_NODES().forEach(n => { if (!b.structure.some(x => x.id === n.id)) b.structure.push(n); });
+    }
+    if (Array.isArray(b.departments)) ['Trưởng Ban QLDA', 'Phó Ban QLDA'].forEach(d => { if (!b.departments.includes(d)) b.departments.push(d); });
+    if (Array.isArray(b.titles)) ['Trưởng ban QLDA', 'Phó ban QLDA'].forEach(d => { if (!b.titles.includes(d)) b.titles.push(d); });
+    b.mgmt2_v1 = true;
     return true;
   }
   const SURVEY_NODES = () => [
@@ -5689,12 +5775,12 @@ th { font-weight: 600; }
         note: 'Giao kiểm tra QS, duyệt chuyển Quản trị & giám sát / phân lại người phụ trách 5. Hậu kiểm'
       },
       {
-        id: 'B7', name: 'Bộ phận Quản trị', role: 'mgmt', sla: 2, color: '#d97706',
+        id: 'B7', name: 'Trưởng Ban QLDA', role: 'mgmt', sla: 2, color: '#d97706',
         approver: 'Vũ Hữu Ưng',
         members: ['Vũ Hữu Ưng'],
         note: 'Xác nhận lần cuối trước khi chuyển Hành chính trả kết quả cho Nhà thầu'
       }
-    ].concat(SITE_INFRA_NODES(), SURVEY_NODES());
+    ].concat(SITE_INFRA_NODES(), SURVEY_NODES(), MGMT_DEPUTY_NODES());
   }
 
   // ==================== 2. DỮ LIỆU MẶC ĐỊNH & LƯU TRỮ ====================
@@ -6788,6 +6874,7 @@ th { font-weight: 600; }
       if (!Array.isArray(b.structure) || !b.structure.length) b.structure = defaultStructureTemplate();
       addSurveyToBoard(b);
       addSiteSplitToBoard(b);
+      addMgmtSplitToBoard(b);
     });
     const defBid = DB.boards[0].id;
     const validBids = new Set(DB.boards.map(b => Number(b.id)));
@@ -7247,7 +7334,7 @@ th { font-weight: 600; }
   const isContractor = () => { const u = currentUser(); return !!(u && u.role === 'contractor'); };
   const isRealContractorSession = () => { const ru = realUser(); return !!(ru && ru.role === 'contractor' && !S.trialUserId); };
   // Mục Đấu thầu: chỉ Bộ phận QS và cấp Quản lý (Quản lý QS, Bộ phận Quản trị) cùng Admin
-  const BID_ROLES = ['admin', 'admin_sub', 'qs_staff', 'qs_mgr', 'mgmt'];
+  const BID_ROLES = ['admin', 'admin_sub', 'qs_staff', 'qs_mgr', 'mgmt', 'mgmt_deputy'];
   const canSeeBid = () => { const u = currentUser(); return !!(u && BID_ROLES.includes(u.role)); };
   const canOpenSettings = () => { const u = currentUser(); return !!(u && (u.role === 'admin' || u.role === 'admin_office')); };
 
@@ -7733,7 +7820,9 @@ th { font-weight: 600; }
       }
       return false;
     }
-    if (isMgmtRole(u.role)) return r.stage === 'admin_dept_confirm';
+    if (u.role === 'mgmt') return r.stage === 'admin_dept_confirm';
+    if (u.role === 'mgmt_deputy') return r.stage === 'mgmt_deputy_confirm';
+    if (isMgmtRole(u.role)) return MGMT_STAGES.includes(r.stage);
     if (u.role === 'admin') return r.stage !== 'done';
     return false;
   }
@@ -7844,8 +7933,22 @@ th { font-weight: 600; }
     }
   };
   $('#modalClose').onclick = () => UI.closeModal();
-  $('#modal').onclick = (e) => { if (e.target === $('#modal')) UI.closeModal(); };
-  $('#confirmModal').onclick = (e) => { if (e.target === $('#confirmModal')) animateHide($('#confirmModal')); };
+  // Đóng khi bấm ra nền ngoài: phải nhấn xuống VÀ thả ra đều trên nền
+  // (bôi đen chữ rồi kéo chuột ra ngoài khung sẽ không làm thoát cửa sổ)
+  const bindBackdropClose = (el, fn) => {
+    let downOnBg = false;
+    el.addEventListener('pointerdown', (e) => { downOnBg = e.target === el; });
+    el.onclick = (e) => {
+      const ok = downOnBg && e.target === el;
+      downOnBg = false;
+      if (!ok) return;
+      const sel = window.getSelection && window.getSelection();
+      if (sel && !sel.isCollapsed && String(sel).trim() && el.contains(sel.anchorNode)) return;
+      fn();
+    };
+  };
+  bindBackdropClose($('#modal'), () => UI.closeModal());
+  bindBackdropClose($('#confirmModal'), () => animateHide($('#confirmModal')));
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (!$('#confirmModal').classList.contains('hidden')) animateHide($('#confirmModal'));
@@ -11293,10 +11396,13 @@ th { font-weight: 600; }
       <div class="cl-pick-list">${tqtTypes().map(t => `<button type="button" class="cl-type ${t.n === cur ? 'cur' : ''}" data-t="${esc(t.n)}" title="${esc(t.n)} · ${t.rows.filter(r => r[0] === 'i').length} nội dung kiểm tra">${esc(t.n)}</button>`).join('')}</div></div>`;
     document.body.appendChild(ov);
     const close = () => ov.remove();
+    let downOnOv = false;
+    ov.addEventListener('pointerdown', (e) => { downOnOv = e.target === ov; });
     ov.onclick = (e) => {
       const b = e.target.closest('[data-t]');
       if (b) { close(); onPick(b.dataset.t); return; }
-      if (e.target === ov || e.target.closest('.cl-x')) { close(); if (onCancel) onCancel(); }
+      const bg = downOnOv && e.target === ov; downOnOv = false;
+      if (bg || e.target.closest('.cl-x')) { close(); if (onCancel) onCancel(); }
     };
     const c = ov.querySelector('.cl-type.cur'); if (c) c.scrollIntoView({ block: 'center' });
   }
@@ -11785,7 +11891,7 @@ th { font-weight: 600; }
   // ---- LIÊN KẾT: Giao nhận Hồ sơ (HS Thanh toán) · Kho Hồ sơ Nhà thầu (Hợp đồng, Phụ lục) → Thanh quyết toán ----
   const setInBoard = (x, bid) => bid === ALL_BOARDS_ID || Number(x.board_id) === Number(bid);
   const isPayRec = (r) => normalizeDocType(r.doc_type) === PAY_DOC_TYPE;
-  const PASSED_QS_STAGES = ['admin_dept_confirm', 'hc_return_result', 'done'];
+  const PASSED_QS_STAGES = ['admin_dept_confirm', 'mgmt_deputy_confirm', 'hc_return_result', 'done'];
   // Trạng thái so với QS: at = đang ở QS · passed = đã qua QS · pre = chưa đến QS
   const recQsState = (r) => QS_STAGES.includes(r.stage) ? 'at' : (PASSED_QS_STAGES.includes(r.stage) && hasPassedQS(r) ? 'passed' : 'pre');
   const setPayRecs = (bid) => DB.records.filter(r => isPayRec(r) && setInBoard(r, bid));
@@ -12983,7 +13089,7 @@ th { font-weight: 600; }
     site_mgr_assign: 'B4', site_mgr_confirm: 'B4', site_staff: 'B3', site_infra: 'B10', infra_mgr_assign: 'B11', infra_mgr_confirm: 'B11',
     survey_mgr_assign: 'B9', survey_mgr_confirm: 'B9', survey_staff: 'B8',
     qs_mgr_assign: 'B6', qs_mgr_confirm: 'B6', qs_staff: 'B5',
-    admin_dept_confirm: 'B7', returned: 'B1'
+    admin_dept_confirm: 'B7', mgmt_deputy_confirm: 'B12', returned: 'B1'
   };
   const parseHistTime = (t) => {
     const m = String(t || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
@@ -13011,6 +13117,15 @@ th { font-weight: 600; }
     return { sla, nodeName: nd.name, since, ms, overMs: ms - sla * DAY, over: ms > sla * DAY, warn: ms >= sla * DAY * 0.7 };
   }
   // VD: "2 ngày 5 giờ", "7 giờ", "35 phút"
+  // SLA lưu theo số ngày (phần lẻ = giờ / 24): tách ngày + giờ để nhập & hiển thị
+  const slaDH = (days) => { const tH = Math.max(0, Math.round(Number(days || 0) * 24)); return { d: Math.floor(tH / 24), h: tH % 24 }; };
+  const slaFromDH = (d, h) => {
+    const dd = Math.max(0, Math.min(60, Math.floor(Number(d) || 0)));
+    const hh = Math.max(0, Math.min(23, Math.floor(Number(h) || 0)));
+    return dd + (hh ? Math.round(hh / 24 * 1e6) / 1e6 : 0);
+  };
+  const fmtSla = (days) => { const { d, h } = slaDH(days); return d && h ? `${d} ngày ${h} giờ` : (h ? `${h} giờ` : `${d} ngày`); };
+  const fmtSlaHtml = (days) => { const { d, h } = slaDH(days); return d && h ? `${d}<small> ngày </small>${h}<small> giờ</small>` : (h ? `${h}<small> giờ</small>` : `${d}<small> ngày</small>`); };
   const fmtDur = (ms) => {
     const m = Math.max(0, Math.floor(ms / 60000));
     const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
@@ -13051,7 +13166,7 @@ th { font-weight: 600; }
         <span class="rc-end"><span class="day-pill late">Trễ ${fmtDur(si.overMs)}</span></span>
         ${r.contract_name ? `<i class="rc-hdn">${esc(r.contract_name)}</i>` : ''}
         <span class="rc-ctr">${esc(r.contractor || '—')}</span>
-        <small class="rc-st"><span class="pill ${sm.pill}">${esc(sm.label)}</span>${showWho ? ` <i>${esc(who)}</i>` : ''}<span class="la-sla">${esc(si.nodeName)}: đã ${fmtDur(si.ms)} · SLA ${si.sla} ngày</span></small>
+        <small class="rc-st"><span class="pill ${sm.pill}">${esc(sm.label)}</span>${showWho ? ` <i>${esc(who)}</i>` : ''}<span class="la-sla">${esc(si.nodeName)}: đã ${fmtDur(si.ms)} · SLA ${fmtSla(si.sla)}</span></small>
       </button>`;
     }).join('');
     UI.openModal('Cảnh báo Hồ sơ quá hạn', `
@@ -13382,6 +13497,13 @@ th { font-weight: 600; }
     };
 
     const staffByRole = (role) => DB.users.filter(x => !x.hidden && x.role === role && Number(x.board_id) === Number(rec.board_id));
+    const peopleOfNode = (role, nodeId) => {
+      const bd = boardById(rec.board_id);
+      const nd = bd && Array.isArray(bd.structure) ? bd.structure.find(x => x.id === nodeId) : null;
+      const names = staffByRole(role).map(x => x.name).concat(nd ? [nd.approver].concat(nd.members || []) : []);
+      const seen = new Set();
+      return names.map(x => String(x || '').trim()).filter(x => x && !seen.has(norm(x)) && seen.add(norm(x)));
+    };
     const firstStaffName = (role, fallback) => {
       const list = staffByRole(role);
       return (list[0] && list[0].name) || fallback;
@@ -13438,7 +13560,7 @@ th { font-weight: 600; }
         sg.open = !nx && rec.stage !== 'done';
         sg.ms = Math.max(0, (nx ? nx.t.getTime() : (sg.open ? Date.now() : sg.t.getTime())) - sg.t.getTime());
       });
-      const zoneDefSla = { 1: nSla('B2'), 2: Math.max(nSla('B3') + nSla('B4'), nSla('B10') + nSla('B11'), nSla('B8') + nSla('B9')), 3: nSla('B5') + nSla('B6'), 4: nSla('B7') };
+      const zoneDefSla = { 1: nSla('B2'), 2: Math.max(nSla('B3') + nSla('B4'), nSla('B10') + nSla('B11'), nSla('B8') + nSla('B9')), 3: nSla('B5') + nSla('B6'), 4: Math.max(nSla('B7'), nSla('B12')) };
       const zoneSla = (z) => {
         if (isNew || z === 5) return null;
         const zs = segs.filter(sg => sg.z === z);
@@ -13452,7 +13574,7 @@ th { font-weight: 600; }
         const late = over > 0;
         const cls = late ? 'late' : (run ? (spent >= sla * DAYMS * 0.7 ? 'warn' : 'run') : 'ok');
         const txt = late ? `Trễ ${fmtDur(over)}` : (run ? `Còn ${fmtDur(-over)}` : 'Đúng hạn');
-        const tip = `${run ? 'Đang xử lý · ' : ''}Thực tế ${fmtDur(spent)} · SLA ${sla} ngày${late ? ' · trễ ' + fmtDur(over) : ''}`;
+        const tip = `${run ? 'Đang xử lý · ' : ''}Thực tế ${fmtDur(spent)} · SLA ${fmtSla(sla)}${late ? ' · trễ ' + fmtDur(over) : ''}`;
         return { cls, txt, tip, spent, sla, late, run };
       };
       const zoneSlaBadge = (z) => { const r = zoneSla(z); return r ? `<span class="zc-sla ${r.cls}" title="${esc(r.tip)}">${esc(r.txt)}</span>` : ''; };
@@ -13503,7 +13625,7 @@ th { font-weight: 600; }
 
               <button type="button" class="btn xs" data-zpop-close>Đóng</button>
             </div>
-            ${zr ? `<div class="zp-sum"><span class="zp-sla ${zr.cls}">${zr.run ? 'Đang xử lý · ' : ''}${esc(zr.txt)}</span><span class="zp-sum-t">Thực tế ${esc(fmtDur(zr.spent))} · SLA ${zr.sla} ngày</span></div>` : ''}
+            ${zr ? `<div class="zp-sum"><span class="zp-sla ${zr.cls}">${zr.run ? 'Đang xử lý · ' : ''}${esc(zr.txt)}</span><span class="zp-sum-t">Thực tế ${esc(fmtDur(zr.spent))} · SLA ${esc(fmtSla(zr.sla))}</span></div>` : ''}
             <div class="zone-pop-body">
             ${zLogs.length ? zLogs.slice().reverse().map(h => `<div class="zp-row"><span class="zp-time">${esc(h.time)}</span><span class="pill neutral">${esc(h.step)}</span><div class="zp-txt"><b>${esc(anonActor(h.actor))}</b>: ${esc(h.text)} ${durOf(h)}</div></div>`).join('')
               : '<div class="small muted">Chưa có ghi nhận nào tại khâu này.</div>'}
@@ -13710,7 +13832,6 @@ th { font-weight: 600; }
           btns.push('<button type="button" class="btn primary" data-wf="hc_to_site">Chuyển QL GSHT Xây dựng</button>');
           btns.push('<button type="button" class="btn primary" data-wf="hc_to_survey">Chuyển Quản lý Trắc đạc</button>');
           btns.push('<button type="button" class="btn teal" data-wf="hc_to_qs">Chuyển Quản lý QS</button>');
-          btns.push('<button type="button" class="btn warn" data-wf="hc_to_mgmt">Chuyển Bộ phận Quản trị</button>');
           btns.push('<button type="button" class="btn danger" data-wf="return_ctr">Trả lại Nhà thầu bổ sung</button>');
         }
         if ((u.role === 'site_mgr' || isAdm) && rec.stage === 'site_mgr_assign') {
@@ -13725,7 +13846,6 @@ th { font-weight: 600; }
         }
         if ((u.role === 'site_mgr' || isAdm) && rec.stage === 'site_mgr_confirm') {
           btns.push('<button type="button" class="btn teal" data-wf="site_to_qs">Chuyển sang nhánh Quản lý QS</button>');
-          btns.push('<button type="button" class="btn primary" data-wf="site_to_mgmt">Chuyển thẳng Bộ phận Quản trị</button>');
           btns.push('<button type="button" class="btn warn" data-wf="site_recheck">Kiểm tra lại (về GSHT Xây dựng)</button>');
           btns.push('<button type="button" class="btn danger" data-wf="return_ctr">Trả lại Nhà thầu bổ sung</button>');
         }
@@ -13741,7 +13861,6 @@ th { font-weight: 600; }
         }
         if ((u.role === 'infra_mgr' || isAdm) && rec.stage === 'infra_mgr_confirm') {
           btns.push('<button type="button" class="btn teal" data-wf="infra_to_qs">Chuyển sang nhánh Quản lý QS</button>');
-          btns.push('<button type="button" class="btn primary" data-wf="infra_to_mgmt">Chuyển thẳng Bộ phận Quản trị</button>');
           btns.push('<button type="button" class="btn warn" data-wf="infra_recheck">Kiểm tra lại (về GSHT Hạ tầng)</button>');
           btns.push('<button type="button" class="btn danger" data-wf="return_ctr">Trả lại Nhà thầu bổ sung</button>');
         }
@@ -13757,7 +13876,6 @@ th { font-weight: 600; }
         }
         if ((u.role === 'survey_mgr' || isAdm) && rec.stage === 'survey_mgr_confirm') {
           btns.push('<button type="button" class="btn teal" data-wf="survey_to_qs">Chuyển sang nhánh Quản lý QS</button>');
-          btns.push('<button type="button" class="btn primary" data-wf="survey_to_mgmt">Chuyển thẳng Bộ phận Quản trị</button>');
           btns.push('<button type="button" class="btn warn" data-wf="survey_recheck">Kiểm tra lại (về BP Trắc đạc)</button>');
           btns.push('<button type="button" class="btn danger" data-wf="return_ctr">Trả lại Nhà thầu bổ sung</button>');
         }
@@ -13772,11 +13890,10 @@ th { font-weight: 600; }
           btns.push('<button type="button" class="btn danger" data-wf="return_ctr">Trả lại Nhà thầu bổ sung</button>');
         }
         if ((u.role === 'qs_mgr' || isAdm) && rec.stage === 'qs_mgr_confirm') {
-          btns.push('<button type="button" class="btn primary" data-wf="qs_to_mgmt">Duyệt chuyển Bộ phận Quản trị</button>');
           btns.push('<button type="button" class="btn warn" data-wf="qs_recheck">Kiểm tra lại (về BP QS)</button>');
           btns.push('<button type="button" class="btn danger" data-wf="return_ctr">Trả lại Nhà thầu bổ sung</button>');
         }
-        if ((isMgmtRole(u.role) || isAdm) && rec.stage === 'admin_dept_confirm') {
+        if (MGMT_STAGES.includes(rec.stage) && (isAdm || u.role === 'admin_sub' || u.role === MGMT_LV[MGMT_LV_OF(rec.stage)].role)) {
           btns.push('<button type="button" class="btn good" data-wf="mgmt_approve">Xác nhận &amp; Chuyển HC trả kết quả</button>');
           btns.push('<button type="button" class="btn warn" data-wf="mgmt_recheck">Kiểm tra lại</button>');
           btns.push('<button type="button" class="btn danger" data-wf="return_ctr">Trả lại Nhà thầu bổ sung</button>');
@@ -13785,6 +13902,35 @@ th { font-weight: 600; }
           btns.push('<button type="button" class="btn good" data-wf="hc_finish">Hoàn thành &amp; Trả kết quả cho Nhà thầu</button>');
         }
 
+        // Popup luân chuyển: 4 Quản lý chuyển cho nhau · mọi Ban trình 2 cấp Trưởng Ban / Phó Ban
+        const pkOpt = (key, m) => {
+          const o = { key, code: m.code, color: m.color, name: m.dept, short: m.short, who: firstStaffName(m.role, m.dept) };
+          // Quản lý / Phó Ban QLDA: nhiều người → chọn 1 người nhận
+          if (m.multi) { o.people = peopleOfNode(m.role, m.code); o.who = o.people.length > 1 ? `${o.people.length} người – chọn 1 người bên dưới` : (o.people[0] || ''); if (o.people.length < 2) delete o.people; }
+          return o;
+        };
+        const pickPopHtml = (pid, btnLabel, btnCls, title, sub, opts) => `<span class="mx-wrap" data-pk="${pid}">
+            <button type="button" class="btn ${btnCls} pk-btn" aria-haspopup="dialog" aria-expanded="false">${btnLabel}</button>
+            <div class="mx-pop" role="dialog" aria-label="${esc(title)}" hidden>
+              <div class="mx-head"><b>${esc(title)}</b><small>${esc(sub)}</small></div>
+              <div class="mx-list" role="radiogroup">${opts.map(o => `<button type="button" class="mx-opt" data-pk-to="${o.key}" data-short="${esc(o.short)}" role="radio" aria-checked="false" style="--mx-c:${o.color}"><i class="mx-code">${o.code}</i><span class="mx-txt"><b>${esc(o.name)}</b><small>${o.who && o.who !== o.name ? '👤 ' + esc(o.who) : 'Chưa gán người'}</small></span><i class="mx-chk" aria-hidden="true"></i></button>${o.people && o.people.length ? `<div class="mx-people" data-pk-people="${o.key}" style="--mx-c:${o.color}" hidden><div class="mx-people-h">Chọn 1 người nhận</div>${o.people.map((n, i) => `<label class="mx-person"><input type="radio" name="pk_${pid}_${o.key}" value="${esc(n)}" ${i === 0 ? 'checked' : ''}><span>${esc(n)}</span></label>`).join('')}</div>` : ''}`).join('')}</div>
+              <input type="text" class="mx-note" placeholder="Lý do / ghi chú chuyển (không bắt buộc)" autocomplete="off">
+              <div class="mx-acts"><button type="button" class="btn sm pk-cancel">Hủy</button><button type="button" class="btn sm purple pk-ok" disabled>Chuyển</button></div>
+            </div>
+          </span>`;
+        const mxCur = MGR_XFER_KEY_OF(rec.stage);
+        const canMx = !!mxCur && (u.role === MGR_XFER[mxCur].role || isAdm);
+        if (canMx) btns.push(pickPopHtml('mgr', '⇄ Chuyển Quản lý khác', 'purple', 'Chuyển Hồ sơ cho Quản lý khác', 'Đang ở: ' + MGR_XFER[mxCur].dept,
+          Object.keys(MGR_XFER).filter(k => k !== mxCur).map(k => pkOpt(k, MGR_XFER[k]))));
+        const lvCur = MGMT_LV_OF(rec.stage);
+        const canLv = canMx || ((u.role === 'admin_office' || isAdm) && rec.stage === 'hc_received')
+          || (!!lvCur && (isAdm || u.role === 'admin_sub' || u.role === MGMT_LV[lvCur].role));
+        if (canLv) {
+          const other = lvCur === 'head' ? 'deputy' : 'head';
+          btns.push(pickPopHtml('lv', lvCur ? `⇅ Chuyển ${MGMT_LV[other].short}` : '⇪ Trình Trưởng Ban / Phó Ban QLDA', 'warn',
+            lvCur ? 'Chuyển trong Ban lãnh đạo QLDA' : 'Trình Ban lãnh đạo QLDA xác nhận', lvCur ? 'Đang ở: ' + MGMT_LV[lvCur].dept : 'Chọn cấp nhận Hồ sơ',
+            Object.keys(MGMT_LV).filter(k => k !== lvCur).map(k => pkOpt(k, MGMT_LV[k]))));
+        }
         if (btns.length) {
           actPanelHtml = `
             <div class="act-panel full">
@@ -14416,6 +14562,69 @@ th { font-weight: 600; }
         toast(`${rec.doc_no}: ${stepLbl}`);
       };
 
+      // Popup luân chuyển (dùng chung): chọn nơi nhận → ghi chú → Chuyển
+      const PK_RUN = {
+        mgr: (k, note, chosen) => {
+          const from = MGR_XFER[MGR_XFER_KEY_OF(rec.stage)], to = MGR_XFER[k];
+          const holder = chosen && chosen.length ? chosen[0] : (peopleOfNode(to.role, to.code)[0] || firstStaffName(to.role, to.dept));
+          commitStage(to.stage, to.dept, holder, `${from.short} chuyển ${to.short}`,
+            `${from.dept} chuyển Hồ sơ sang ${holder && holder !== to.dept ? holder + ' (' + to.dept + ')' : to.dept} phân công kiểm tra${note ? ' – ' + note : ''}`,
+            () => { if (k === 'qs') rec.passed_qs = true; });
+        },
+        lv: (k, note, chosen) => {
+          const to = MGMT_LV[k];
+          const holder = chosen && chosen.length ? chosen[0] : ((to.multi && peopleOfNode(to.role, to.code)[0]) || firstStaffName(to.role, to.dept));
+          const st = rec.stage, lvNow = MGMT_LV_OF(st);
+          const fromKey = st === 'hc_received' ? 'hc' : MGR_XFER_KEY_OF(st);
+          const from = lvNow ? MGMT_LV[lvNow] : (fromKey === 'hc' ? { dept: 'Bộ phận Hành chính', short: 'HC' } : MGR_XFER[fromKey]);
+          commitStage(to.stage, to.dept, holder, `${from.short} chuyển ${to.short}`,
+            `${from.dept} ${st === 'qs_mgr_confirm' ? 'đã duyệt và ' : ''}chuyển Hồ sơ sang ${holder && holder !== to.dept ? holder + ' (' + to.dept + ')' : to.dept} xác nhận${note ? ' – ' + note : ''}`,
+            () => { if (!lvNow) rec.mgmt_from = fromKey; if (st === 'qs_mgr_confirm') rec.passed_qs = true; });
+        }
+      };
+      $$('[data-pk]').forEach(wrap => {
+        const pid = wrap.dataset.pk, xb = $('.pk-btn', wrap), pop = $('.mx-pop', wrap), ok = $('.pk-ok', wrap);
+        let pick = '';
+        const closeP = () => { pop.hidden = true; xb.setAttribute('aria-expanded', 'false'); };
+        const placeP = () => {
+          pop.classList.remove('down', 'right');
+          const box = (xb.closest('.modal-body, .modal-card') || document.body).getBoundingClientRect();
+          let r = pop.getBoundingClientRect();
+          if (r.top < Math.max(box.top, 0) + 6) pop.classList.add('down');
+          r = pop.getBoundingClientRect();
+          if (r.right > Math.min(box.right, window.innerWidth) - 6) pop.classList.add('right');
+        };
+        xb.onclick = (e) => {
+          e.preventDefault();
+          if (!pop.hidden) { closeP(); return; }
+          $$('[data-pk] .mx-pop').forEach(x => { if (x !== pop) x.hidden = true; });
+          pop.hidden = false; xb.setAttribute('aria-expanded', 'true');
+          placeP();
+          try { pop.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (_) {}
+        };
+        $$('[data-pk-to]', pop).forEach(b => b.onclick = () => {
+          pick = b.dataset.pkTo;
+          $$('[data-pk-to]', pop).forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(on)); });
+          $$('[data-pk-people]', pop).forEach(x => { x.hidden = x.dataset.pkPeople !== pick; });
+          try { pop.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (_) {}
+          ok.disabled = false;
+          ok.textContent = `Chuyển ${b.dataset.short}`;
+        });
+        $('.pk-cancel', wrap).onclick = closeP;
+        pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeP(); xb.focus(); } });
+        document.addEventListener('pointerdown', function pkOut(e) {
+          if (!document.body.contains(pop)) { document.removeEventListener('pointerdown', pkOut, true); return; }
+          if (!pop.hidden && !wrap.contains(e.target)) closeP();
+        }, true);
+        ok.onclick = () => {
+          if (!pick || !PK_RUN[pid]) return;
+          const pl = $(`[data-pk-people="${pick}"]`, pop);
+          const chosen = pl ? $$('input:checked', pl).map(x => x.value) : null;
+          if (pl && !chosen.length) { toast('Chọn 1 người nhận', 1); return; }
+          PK_RUN[pid](pick, $('.mx-note', wrap).value.trim(), chosen);
+        };
+      });
+
       $$('[data-wf]').forEach(btn => btn.onclick = () => {
         const wf = btn.dataset.wf;
         if (wf === 'resubmit') {
@@ -14485,7 +14694,8 @@ th { font-weight: 600; }
           commitStage('admin_dept_confirm', 'Bộ phận Quản trị', mg, 'Chuyển Quản trị', `QL QS đã duyệt và chuyển sang ${mg}`, () => { rec.passed_qs = true; rec.mgmt_from = 'qs'; });
         } else if (wf === 'mgmt_approve') {
           const hc = firstStaffName('admin_office', 'Bộ phận Hành chính');
-          commitStage('hc_return_result', 'Bộ phận Hành chính', hc, 'Quản trị xác nhận', `Bộ phận Quản trị xác nhận đạt, chuyển ${hc} trả kết quả`);
+          const lvName = (MGMT_LV[MGMT_LV_OF(rec.stage)] || MGMT_LV.head).dept;
+          commitStage('hc_return_result', 'Bộ phận Hành chính', hc, `${lvName} xác nhận`, `${lvName} xác nhận đạt, chuyển ${hc} trả kết quả`);
         } else if (wf === 'hc_direct_done') {
           if (normalizeDocType(rec.doc_type) !== 'HS khác') return toast('Chỉ HS khác mới được Hành chính xác nhận Hoàn thành trực tiếp', 1);
           commitStage('done', 'Hoàn thành', 'Đã trả kết quả', 'HC xác nhận Hoàn thành', 'Hành chính xác nhận Hoàn thành HS khác (không qua bộ phận khác) · Đã trả kết quả cho Nhà thầu', () => {
@@ -14671,7 +14881,7 @@ th { font-weight: 600; }
     const cntSite = vis.filter(r => inStages(r, SITE_STAGES)).length;
     const cntSurvey = vis.filter(r => inStages(r, SURVEY_STAGES)).length;
     const cntQs = vis.filter(r => inStages(r, QS_STAGES)).length;
-    const cntMgr = vis.filter(r => r.stage === 'admin_dept_confirm').length;
+    const cntMgr = vis.filter(r => MGMT_STAGES.includes(r.stage)).length;
     const cntRet = vis.filter(r => r.stage === 'returned').length;
     const cntPost = vis.filter(isPostRec).length;
     const cntDone = vis.filter(r => r.stage === 'done').length;
@@ -14688,7 +14898,7 @@ th { font-weight: 600; }
       if (S.tab === 'site' && !inStages(r, SITE_STAGES)) return false;
       if (S.tab === 'survey' && !inStages(r, SURVEY_STAGES)) return false;
       if (S.tab === 'qs' && !inStages(r, QS_STAGES)) return false;
-      if (S.tab === 'mgr' && r.stage !== 'admin_dept_confirm') return false;
+      if (S.tab === 'mgr' && !MGMT_STAGES.includes(r.stage)) return false;
       if (S.tab === 'ret' && r.stage !== 'returned') return false;
       if (S.tab === 'done' && r.stage !== 'done') return false;
       if (S.tab === 'post') {
@@ -14886,7 +15096,7 @@ th { font-weight: 600; }
           const si = slaInfo(r);
           const dCls = si ? (si.over ? 'late' : (si.warn ? 'warn' : '')) : '';
           const dTxt = si && si.over ? `Trễ ${fmtDur(si.overMs)}` : `${d} ngày`;
-          const dTip = si ? `${si.nodeName}: đã ${fmtDur(si.ms)} · SLA ${si.sla} ngày${si.over ? ' · trễ ' + fmtDur(si.overMs) : ''} · nộp được ${d} ngày` : `Số ngày kể từ khi nộp: ${d}`;
+          const dTip = si ? `${si.nodeName}: đã ${fmtDur(si.ms)} · SLA ${fmtSla(si.sla)}${si.over ? ' · trễ ' + fmtDur(si.overMs) : ''} · nộp được ${d} ngày` : `Số ngày kể từ khi nộp: ${d}`;
           const urg = !!r.urgent && r.stage !== 'done';
           const rowCls = isWaitingMe(r) ? 'row-wait' : (r.stage === 'returned' ? 'row-ret' : (isPostRec(r) ? 'row-post' : (r.stage === 'done' ? 'row-done' : '')));
           const typeSub = [recArcCat(r), r.pay_round ? `Đợt ${r.pay_round}` : '', r.bb_code ? `BB: ${r.bb_code}` : ''].filter(Boolean).join(' · ');
@@ -14997,7 +15207,7 @@ th { font-weight: 600; }
         'Ngày giờ nộp': fmtDT(r.submitted_at),
         'Số ngày': daysElapsed(r),
         'Khẩn': r.urgent && r.stage !== 'done' ? 'Khẩn' : '',
-        'Tình trạng SLA': (() => { const si = slaInfo(r); return si ? (si.over ? `Trễ ${fmtDur(si.overMs)} (${si.nodeName}, SLA ${si.sla} ngày)` : `Trong hạn (${si.nodeName}, SLA ${si.sla} ngày)`) : ''; })(),
+        'Tình trạng SLA': (() => { const si = slaInfo(r); return si ? (si.over ? `Trễ ${fmtDur(si.overMs)} (${si.nodeName}, SLA ${fmtSla(si.sla)})` : `Trong hạn (${si.nodeName}, SLA ${fmtSla(si.sla)})`) : ''; })(),
         'Link hồ sơ lưu kho': Array.from(new Set(archiveDocsOfRecord(r).map(d => d.link).filter(Boolean))).join(', '),
         'File đính kèm': r.file_name || '',
         'Ghi chú': r.note || ''
@@ -15023,10 +15233,10 @@ th { font-weight: 600; }
     const totalSla = Math.max(1, nodes.reduce((a, n) => a + Number(n.sla || 0), 0));
 
     const byId = (id) => nodes.find(n => n.id === id) || null;
-    const coreIds = new Set(['B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'B8', 'B9', 'B10', 'B11']);
+    const coreIds = new Set(['B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'B8', 'B9', 'B10', 'B11', 'B12']);
     const extraNodes = nodes.filter(n => !coreIds.has(n.id));
 
-    const b1 = byId('B1'), b2 = byId('B2'), b3 = byId('B3'), b4 = byId('B4'), b5 = byId('B5'), b6 = byId('B6'), b7 = byId('B7'), b8 = byId('B8'), b9 = byId('B9'), b10 = byId('B10'), b11 = byId('B11');
+    const b1 = byId('B1'), b2 = byId('B2'), b3 = byId('B3'), b4 = byId('B4'), b5 = byId('B5'), b6 = byId('B6'), b7 = byId('B7'), b8 = byId('B8'), b9 = byId('B9'), b10 = byId('B10'), b11 = byId('B11'), b12 = byId('B12');
     const slaDirect = (b2 ? Number(b2.sla || 0) : 0) + (b3 ? Number(b3.sla || 0) : 0) + (b4 ? Number(b4.sla || 0) : 0) + (b7 ? Number(b7.sla || 0) : 0);
     const slaWithQs = slaDirect + (b5 ? Number(b5.sla || 0) : 0) + (b6 ? Number(b6.sla || 0) : 0);
 
@@ -15050,6 +15260,7 @@ th { font-weight: 600; }
       if (nd.id === 'B5') return { cnt: vis.filter(r => r.stage === 'qs_staff').length, tab: 'qs' };
       if (nd.id === 'B6') return { cnt: vis.filter(r => r.stage === 'qs_mgr_assign' || r.stage === 'qs_mgr_confirm').length, tab: 'qs' };
       if (nd.id === 'B7') return { cnt: vis.filter(r => r.stage === 'admin_dept_confirm').length, tab: 'mgr' };
+      if (nd.id === 'B12') return { cnt: vis.filter(r => r.stage === 'mgmt_deputy_confirm').length, tab: 'mgr' };
       return { cnt: 0, tab: 'all' };
     };
 
@@ -15097,6 +15308,8 @@ th { font-weight: 600; }
         ${canEditSt ? `<div class="form-acts"><button type="button" class="btn primary" id="pplEdit">Chọn người phụ trách</button></div>` : ''}`);
       const ed = $('#pplEdit'); if (ed) ed.onclick = () => { UI.closeModal(); openNodeModal(nd); };
     };
+    // Trong từng nhánh (khung đã ghi tên nhánh): khâu chỉ ghi gọn "Quản lý" / "Bộ phận"
+    const QT_SHORT = { B11: 'Quản lý', B10: 'Bộ phận', B4: 'Quản lý', B3: 'Bộ phận', B6: 'Quản lý', B5: 'Bộ phận', B9: 'Quản lý', B8: 'Bộ phận' };
     const qtNode = (nd) => {
       if (!nd) return '';
       const meta = nodeMeta(nd);
@@ -15106,11 +15319,11 @@ th { font-weight: 600; }
         ? (isCtr
             ? `<span class="qt-sub-it">Đơn vị: ${esc(ctrList[0] || '—')}</span>`
             : `<button type="button" class="qt-link-btn" data-ctr-list="1">${ctrList.length} Nhà thầu ›</button>`)
-        : `<span class="qt-sub-it" title="Thời hạn xử lý (SLA)">⏱ ${slaOf(nd)} ngày</span>${qtPeople(nd)}`;
+        : `<span class="qt-sub-it" title="Thời hạn xử lý (SLA)">⏱ ${fmtSla(slaOf(nd))}</span>${qtPeople(nd)}`;
       return `
         <div class="qt-node ${canEditSt ? 'editable' : ''}" style="--nd-c:${esc(nd.color || '#1b64be')}" data-nd="${esc(nd.id)}" ${canEditSt ? `data-ed-nd="${esc(nd.id)}" role="button" tabindex="0"` : ''} title="${esc(nd.note || nd.name)}${canEditSt ? ' · Bấm để sửa' : ''}">
           <span class="qt-code">${esc(nd.id)}</span>
-          <div class="qt-main"><b>${esc(nd.name)}</b><div class="qt-sub">${sub}</div></div>
+          <div class="qt-main"><b title="${esc(nd.name)}">${esc(QT_SHORT[nd.id] || nd.name)}</b><div class="qt-sub">${sub}</div></div>
           <button type="button" class="qt-cnt ${meta.cnt ? '' : 'zero'}" data-jump-tab="${meta.tab}" title="Xem ${meta.cnt} Hồ sơ đang ở khâu này">${meta.cnt}<small>HS</small></button>
         </div>`;
     };
@@ -15118,7 +15331,7 @@ th { font-weight: 600; }
     const qtStage = (num, title, sla, cls, body, extra) => {
       const head = `<div class="qt-st-head">
           <span class="qt-st-num">${num}</span><b>${title}</b>
-          ${sla != null ? `<span class="qt-st-sla">${sla} ngày</span>` : ''}${extra || ''}
+          ${sla != null ? `<span class="qt-st-sla">${fmtSla(sla)}</span>` : ''}${extra || ''}
         </div>`;
       // "hb": tiêu đề nằm dưới (mũi tên đi ra phía trên không cắt qua chữ)
       const hb = /\bhb\b/.test(cls);
@@ -15134,6 +15347,7 @@ th { font-weight: 600; }
       route();
     };
     const inFlow = vis.filter(r => r.stage !== 'done').length;
+    const lateCnt = vis.filter(r => { if (r.stage === 'done') return false; const si = slaInfo(r); return !!(si && si.over); }).length;
     const postOpen = postPending + postQsMgr + postAuditCnt;
 
     v.innerHTML = `
@@ -15149,8 +15363,9 @@ th { font-weight: 600; }
 
       <div class="qt-sum">
         <div class="qt-sum-it"><b>${inFlow}</b><span>Đang xử lý</span></div>
-        <div class="qt-sum-it"><b>${slaDirect}<small> ngày</small></b><span>SLA thẳng</span></div>
-        <div class="qt-sum-it teal"><b>${slaWithQs}<small> ngày</small></b><span>SLA qua QS</span></div>
+        <div class="qt-sum-it"><b>${fmtSlaHtml(slaDirect)}</b><span>SLA thẳng</span></div>
+        <div class="qt-sum-it teal"><b>${fmtSlaHtml(slaWithQs)}</b><span>SLA qua QS</span></div>
+        <div class="qt-sum-it late ${lateCnt ? '' : 'zero'}" title="Hồ sơ đang xử lý đã quá thời hạn SLA của khâu hiện tại"><b>${lateCnt}</b><span>Trễ hạn</span></div>
         <div class="qt-sum-it ok"><b>${doneCnt}</b><span>Hoàn thành</span></div>
       </div>
 
@@ -15164,34 +15379,34 @@ th { font-weight: 600; }
 
         <div class="qt-gap qt-arrow post"><i></i><span>Chỉ Hồ sơ đã qua QS</span></div>
 
-        ${qtStage(4, 'Quản trị · Hoàn thành', slaOf(b7), 'st4 qt-mid', `
+        ${qtStage(4, b12 ? 'Ban lãnh đạo · Hoàn thành' : 'Quản trị · Hoàn thành', Math.max(slaOf(b7), slaOf(b12)), 'st4 qt-mid', `
           <button type="button" class="qt-done" id="nodeDoneTop" title="Xem Hồ sơ đã hoàn thành">
             <span class="qt-done-ic">✓</span><b>Hoàn thành</b><span class="qt-cnt ${doneCnt ? '' : 'zero'}">${doneCnt}<small>HS</small></span>
           </button>
           ${qtLink('Duyệt · HC trả kết quả')}
-          ${qtNode(b7)}`)}
+          <div class="qt-mg2 ${b12 ? 'two' : ''}">${qtNode(b7)}${b12 ? `<span class="qt-mg2-x" aria-hidden="true">⇅</span>${qtNode(b12)}` : ''}</div>`)}
 
         <div class="qt-gap" data-gap="up"></div>
 
         <div class="qt-par">
           <div class="qt-col qt-col-l">
-          ${(b10 || b11) ? qtStage(2, 'GSHT Hạ tầng', slaOf(b10) + slaOf(b11), 'st2c hb', `
+          ${(b10 || b11) ? qtStage(2, 'Hạ tầng', slaOf(b10) + slaOf(b11), 'st2c', `
             ${qtNode(b11)}
             ${b10 && b11 ? qtLink('Giao kiểm tra', true, 'Trình duyệt') : ''}
             ${qtNode(b10)}`) : ''}
-          ${qtStage(2, (b10 || b11) ? 'GSHT Xây dựng' : 'Hiện trường', slaOf(b3) + slaOf(b4), 'st2 hb', `
+          ${qtStage(2, (b10 || b11) ? 'Xây dựng' : 'Hiện trường', slaOf(b3) + slaOf(b4), 'st2', `
             ${qtNode(b4)}
             ${qtLink('Giao kiểm tra', true, 'Trình duyệt')}
             ${qtNode(b3)}`)}
           </div>
           <div class="qt-gut" aria-hidden="true"></div>
           <div class="qt-col">
-          ${qtStage(3, 'Bộ phận QS', slaOf(b5) + slaOf(b6), 'st3 hb', `
+          ${qtStage(3, 'Bộ phận QS', slaOf(b5) + slaOf(b6), 'st3', `
             ${qtNode(b6)}
             ${qtLink('Giao kiểm tra', true, 'Trình duyệt')}
             ${qtNode(b5)}`)}
           ${(b8 || b9) ? '<div class="qt-gut qt-gut2" aria-hidden="true"></div>' : ''}
-          ${(b8 || b9) ? qtStage(2, 'Trắc đạc', slaOf(b8) + slaOf(b9), 'st2b hb', `
+          ${(b8 || b9) ? qtStage(2, 'Trắc đạc', slaOf(b8) + slaOf(b9), 'st2b', `
             ${qtNode(b9)}
             ${b8 && b9 ? qtLink('Giao kiểm tra', true, 'Trình duyệt') : ''}
             ${qtNode(b8)}`) : ''}
@@ -15200,7 +15415,7 @@ th { font-weight: 600; }
 
         <div class="qt-gap" data-gap="low"></div>
 
-        ${qtStage(1, 'Nộp · Hành chính tiếp nhận', slaOf(b2), 'st1 hb qt-mid', `
+        ${qtStage(1, 'Nộp · Hành chính tiếp nhận', slaOf(b2), 'st1 qt-mid', `
           ${qtNode(b2)}
           ${qtLink('Nộp Hồ sơ / nộp bổ sung')}
           ${qtNode(b1)}`)}
@@ -15238,7 +15453,7 @@ th { font-weight: 600; }
         const r = el.getBoundingClientRect();
         return { l: r.left - fr.left, r: r.right - fr.left, t: r.top - fr.top, b: r.bottom - fr.top, cx: (r.left + r.right) / 2 - fr.left, cy: (r.top + r.bottom) / 2 - fr.top };
       };
-      const n2 = R($('[data-nd="B2"]', f)), n4 = R($('[data-nd="B4"]', f)), n6 = R($('[data-nd="B6"]', f)), n7 = R($('[data-nd="B7"]', f)), n9 = R($('[data-nd="B9"]', f)), n11 = R($('[data-nd="B11"]', f));
+      const n2 = R($('[data-nd="B2"]', f)), n4 = R($('[data-nd="B4"]', f)), n6 = R($('[data-nd="B6"]', f)), n7 = R($('.qt-mg2.two', f) || $('[data-nd="B7"]', f)), n9 = R($('[data-nd="B9"]', f)), n11 = R($('[data-nd="B11"]', f));
       const stHI = $('.qt-stage.st2c', f);
       const stTD = $('.qt-stage.st2b', f), sTD = R(stTD);
       const stHT = $('.qt-stage.st2', f), stQS = $('.qt-stage.st3', f);
@@ -15273,8 +15488,9 @@ th { font-weight: 600; }
       const g1 = rowTD ? (sHT.r + sQS.l) / 2 : cx;
       // 1. Hành chính → Quản trị (chuyển thẳng)
       if (n2 && n7) {
-        line([[g1, n2.t], [g1, n7.b]], cLn, { dash: true });
-        if (gD) label(g1 + 5, gD.cy + 3.5, 'Thẳng Quản trị', 'start', cLn);
+        const st1 = $('.qt-stage.st1', f);
+        line([[g1, st1 ? R(st1).t : n2.t], [g1, n7.b]], cLn, { dash: true });
+        if (gD) label(g1 + 5, gD.cy + 3.5, 'Thẳng Ban lãnh đạo', 'start', cLn);
       }
       // 2. Hành chính → Quản lý GSHT (lề trái, rẽ vào từng nhánh)
       //    Mỗi nhánh một làn riêng (không đi chung trục): ngoài cùng → Hạ tầng, giữa → Xây dựng, trong cùng (cam) → Xây dựng trình Quản trị
@@ -15285,8 +15501,8 @@ th { font-weight: 600; }
           line([[n2.l, n2.cy - 6], [xB, n2.cy - 6], [xB, lm.cy + 2], [lm.l, lm.cy + 2]], cHT);
           line([[n2.l, n2.cy + 6], [xA, n2.cy + 6], [xA, tm.cy], [tm.l, tm.cy]], cTm, { halo: true });
           if (gD) {
-            label(xB + 5, gD.cy - 3, phone ? 'Giao XD' : 'Giao GSHT Xây dựng', 'start', cHT);
-            label(xB + 5, gD.cy + 9, phone ? 'Giao HT' : 'Giao GSHT Hạ tầng', 'start', cTm);
+            label(xB + 5, gD.cy - 3, phone ? 'Giao XD' : 'Giao Xây dựng', 'start', cHT);
+            label(xB + 5, gD.cy + 9, phone ? 'Giao HT' : 'Giao Hạ tầng', 'start', cTm);
           }
         } else {
           const gL = Math.max(3, leftX / 2);
@@ -15322,27 +15538,28 @@ th { font-weight: 600; }
           if (gD) label(gR - 5, gD.cy + 3.5, phone ? 'Giao QS' : 'Giao Bộ phận QS', 'end', cQS);
         }
       }
-      // 4. Trình Quản trị
+      // 4. Trình Ban: mũi tên đi ra từ mép trên khung (tiêu đề khung nằm trên cùng, không bị cắt qua)
+      const stTop = (id, fb) => { const el = $(`[data-nd="${id}"]`, f); const st = el && el.closest('.qt-stage'); return st ? R(st).t : fb; };
       if (tm && n7) {
         const x1 = Math.min(tm.l + 12, n7.l - 10);
-        line([[x1, tm.t], [x1, n7.cy], [n7.l, n7.cy]], cMg);
-        if (gU) label(x1 + 5, gU.cy + 3.5, 'Trình Quản trị', 'start', cMg);
+        line([[x1, stTop(n11 ? 'B11' : 'B4', tm.t)], [x1, n7.cy], [n7.l, n7.cy]], cMg);
+        if (gU) label(x1 + 5, gU.cy + 3.5, 'Trình Ban', 'start', cMg);
       }
       if (n6 && n7) {
         if (rowTD) {
           const xq = Math.min(n6.r - 24, n7.r - 24);
-          line([[xq, n6.t], [xq, n7.b]], cMg);
-          if (gU) label(xq - 5, gU.cy + 3.5, 'Trình Quản trị', 'end', cMg);
+          line([[xq, stTop('B6', n6.t)], [xq, n7.b]], cMg);
+          if (gU) label(xq - 5, gU.cy + 3.5, 'Trình Ban', 'end', cMg);
         } else {
           const x2 = Math.max(n6.r - 12, n7.r + 10);
-          line([[x2, n6.t], [x2, n7.cy], [n7.r, n7.cy]], cMg);
-          if (gU) label(x2 - 5, gU.cy + 3.5, 'Trình Quản trị', 'end', cMg);
+          line([[x2, stTop('B6', n6.t)], [x2, n7.cy], [n7.r, n7.cy]], cMg);
+          if (gU) label(x2 - 5, gU.cy + 3.5, 'Trình Ban', 'end', cMg);
         }
       }
       if (rowTD && n7) {
         const x3 = Math.max(n9.r - 12, n7.r + 10);
-        line([[x3, n9.t], [x3, n7.cy], [n7.r, n7.cy]], cMg);
-        if (gU) label(x3 - 5, gU.cy + 3.5, 'Trình Quản trị', 'end', cMg);
+        line([[x3, stTop('B9', n9.t)], [x3, n7.cy], [n7.r, n7.cy]], cMg);
+        if (gU) label(x3 - 5, gU.cy + 3.5, 'Trình Ban', 'end', cMg);
       }
       // 5. Sang Quản lý QS
       if (tm && n6) {
@@ -15450,7 +15667,7 @@ th { font-weight: 600; }
       UI.openModal(ex ? `Sửa bộ phận ${ex.id}` : 'Thêm bộ phận mới', `
         <form class="form" id="nodeF">
           <label class="fld"><span>Mã bước <span class="req">*</span></span><input name="id" ${ex ? 'readonly' : 'required'} value="${esc(ex ? ex.id : 'B' + (nodes.length + 1))}"></label>
-          <label class="fld"><span>Số ngày SLA</span><input name="sla" type="number" min="0" max="60" value="${Number(ex ? ex.sla : 1)}" ${isB1 ? 'disabled' : ''}></label>
+          <label class="fld"><span>Thời hạn SLA (ngày + giờ)</span>${(() => { const dh = slaDH(ex ? ex.sla : 1); return `<div class="sla-dh"><input name="sla_d" type="number" min="0" max="60" step="1" inputmode="numeric" value="${dh.d}" aria-label="Số ngày" ${isB1 ? 'disabled' : ''}><i>ngày</i><input name="sla_h" type="number" min="0" max="23" step="1" inputmode="numeric" value="${dh.h}" aria-label="Số giờ" ${isB1 ? 'disabled' : ''}><i>giờ</i></div>`; })()}</label>
           <label class="fld full"><span>Tên bộ phận <span class="req">*</span></span><input name="name" required value="${esc(ex ? ex.name : '')}"></label>
           ${isB1 ? '' : `<div class="fld full"><span>Người phụ trách hiển thị trên sơ đồ (chọn được nhiều người)</span>
             <button type="button" class="ms-field" id="ndMsBtn" aria-haspopup="dialog"><span class="ms-val" id="ndMsVal"></span><span class="ms-caret">▾</span></button>
@@ -15566,7 +15783,7 @@ th { font-weight: 600; }
             ex.name = String(fd.name || '').trim();
             ex.note = String(fd.note || '').trim();
             if (!isB1) {
-              ex.sla = Math.max(0, Math.min(60, Number(fd.sla) || 0));
+              ex.sla = slaFromDH(fd.sla_d, fd.sla_h);
               ex.approver = approver;
               ex.members = mems;
             }
@@ -15575,7 +15792,7 @@ th { font-weight: 600; }
               id: String(fd.id || '').trim().toUpperCase(),
               name: String(fd.name || '').trim(),
               role: '',
-              sla: Math.max(0, Math.min(60, Number(fd.sla) || 0)),
+              sla: slaFromDH(fd.sla_d, fd.sla_h),
               color: '#1b64be',
               approver,
               members: mems,
