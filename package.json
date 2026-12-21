@@ -1,0 +1,13 @@
+{
+  "name": "giao-nhan-ho-so-railway",
+  "version": "0.6.0",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "express": "^4.22.3",
+    "pg": "^8.11.3"
+  }
+}
