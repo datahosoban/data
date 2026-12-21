@@ -1394,13 +1394,14 @@ table.ho-tbl tfoot td {
 }
 .ed-hint button:hover { background: #fef3c7; }
 /* Ghi chú chỉnh sửa: chỉ hiện nhãn gọn, bấm vào mới hiện chi tiết */
-.ed-hint { display: block; padding: 0; background: none; border: 0; }
-.ed-hint .ed-tg { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; border: 1px solid #fde68a; background: var(--warn-l); color: #92400e; font-size: 10.8px; font-weight: 500; line-height: 16px; }
+.ed-hint { display: block; position: relative; padding: 0; background: none; border: 0; }
+.ed-hint .ed-tg { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; border: 1px solid #fde68a; background: var(--warn-l); color: #92400e; font-size: 10.8px; font-weight: 500; line-height: 16px; }
 .ed-hint .ed-tg:hover { background: #fef3c7; }
 .ed-hint .ed-car { font-style: normal; font-size: 9px; transition: transform .15s; }
 .ed-hint.open .ed-car { transform: rotate(180deg); }
-.ed-hint .ed-det { margin-top: 3px; padding: 3px 7px; border-radius: 6px; background: var(--warn-l); border: 1px solid #fde68a; color: #92400e; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.ed-hint .ed-det { position: absolute; top: calc(100% + 5px); left: 0; z-index: 60; width: max-content; min-width: 200px; max-width: min(320px, 80vw); box-shadow: 0 10px 28px rgba(15, 23, 42, .18), 0 2px 6px rgba(15, 23, 42, .08); line-height: 1.45; padding: 7px 10px; border-radius: 9px; background: var(--warn-l); border: 1px solid #fde68a; color: #92400e; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .ed-hint .ed-det[hidden] { display: none; }
+.ed-hint .ed-det.flip { left: auto; right: 0; }
 .act-panel {
   border: 1.5px solid #b4e4de;
   background: var(--brand-l);
@@ -3657,7 +3658,7 @@ body.dark .modal-body:has(.rec-layout) { background: rgba(15, 23, 42, .55); }
 .rz-hist-tbl tr.hs-now td b { color: var(--brand-d); }
 .rz-hist-tbl tr.hs-now .pill { background: var(--brand); color: #fff; border-color: var(--brand); }
 .rz-hist-tbl tr.hs-now { animation: hsGlow 1.6s ease-out 1; }
-.hs-now-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--brand); color: #fff; font-size: 10px; font-weight: 600; line-height: 16px; vertical-align: 1px; white-space: nowrap; }
+.hs-now-tag { display: block; width: max-content; margin: 3px auto 0; padding: 0 6px; border-radius: 999px; background: var(--brand); color: #fff; font-size: 10px; font-weight: 600; line-height: 16px; vertical-align: 1px; white-space: nowrap; }
 @keyframes hsGlow { 0% { filter: brightness(1.12); } 100% { filter: none; } }
 @media (prefers-reduced-motion: reduce) { .rz-hist-tbl tr.hs-now { animation: none; } }
 .rec-layout .rz-hist-tbl td:first-child { white-space: normal !important; width: 78px; }
@@ -3725,6 +3726,9 @@ body.dark .rec-layout .admin-panel { background: rgba(220, 38, 38, .1); border-c
   .rec-layout .rz-hist-tbl td:nth-child(1) { grid-area: t; white-space: nowrap !important; overflow-wrap: normal; font-size: 11px !important; color: var(--ink3); text-align: right; }
   .rec-layout .rz-hist-tbl td:nth-child(2) { grid-area: z; grid-row: 1 / span 3; text-align: left; }
   .rec-layout .rz-hist-tbl td:nth-child(2) .pill { padding: 1px 7px; font-size: 10.5px; }
+  .rec-layout .rz-hist-tbl tbody tr.hs-now { grid-template-columns: 52px minmax(0, 1fr) auto; background: var(--brand-l); box-shadow: inset 3px 0 0 var(--brand); padding-left: 8px; padding-right: 6px; border-radius: 0 8px 8px 0; }
+  .rec-layout .rz-hist-tbl tbody tr.hs-now td { background: transparent !important; box-shadow: none !important; }
+  .rec-layout .rz-hist-tbl tbody tr.hs-now td:nth-child(2) { text-align: center; }
   .rec-layout .rz-hist-tbl td:nth-child(3) { grid-area: s; min-width: 0; }
   .rec-layout .rz-hist-tbl td:nth-child(4) { grid-area: a; color: var(--ink2); font-size: 11.4px !important; }
   .rec-layout .rz-hist-tbl td:nth-child(5) { grid-area: x; color: var(--ink); }
@@ -4914,6 +4918,37 @@ body.dark table.dwg-tbl tr.dwg-fresh td { background: #2a2414; }
 .rec-layout .post-steps { min-width: 0; overflow: hidden; }
 .rec-layout .post-steps .p-step.cur { flex: 1 1 auto; min-width: 0; }
 .rec-layout .zone-post-pop > .qs-track-panel { margin: 0; border: 0; box-shadow: none; border-radius: 12px; max-height: min(64vh, 520px); overflow: auto; }
+/* Chọn nơi xử lý: Bộ phận QS (xác nhận xong) / Hậu kiểm (theo dõi 6 bước) */
+.qs-track-head { flex-wrap: wrap; row-gap: 8px; }
+.qs-track-head.hz-head { flex-wrap: wrap !important; }
+.qs-track-head > .hz-tt { flex: 1 1 190px; min-width: 0; }
+.qp-dest-btn { min-width: 0; }
+.qp-dest-btn > span > * { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 760px) {
+  .qp-head-r { flex: 1 1 100%; margin-left: 0; justify-content: stretch; }
+  .qp-head-r > .qp-dest { flex: 1 1 100%; }
+  .qp-head-r > .hz-pill { margin-left: auto; }
+}
+.qp-head-r > .hz-pill { max-width: 100%; }
+.qp-head-r { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.qp-dest { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0; }
+.qp-dest-btn { font: inherit; display: flex; align-items: center; gap: 7px; text-align: left; padding: 5px 10px; border-radius: 11px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; transition: border-color .15s, box-shadow .15s, background .15s; }
+.qp-dest-btn:hover { border-color: #c4b5fd; }
+.qp-dest-btn > span { display: flex; flex-direction: column; min-width: 0; }
+.qp-dest-btn b { font-size: 12.4px; font-weight: 600; white-space: nowrap; }
+.qp-dest-btn small { font-size: 10.4px; color: var(--muted); white-space: nowrap; }
+.qp-dot { flex: 0 0 auto; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #cbd5e1; background: var(--surface); }
+.qp-dest-btn.on { border-color: var(--purple); background: rgba(124, 58, 237, .07); box-shadow: 0 0 0 3px rgba(124, 58, 237, .12); }
+.qp-dest-btn.on .qp-dot { border-color: var(--purple); background: radial-gradient(circle, var(--purple) 45%, transparent 50%); }
+.qp-dest-btn.qs.on { border-color: #0d9488; background: rgba(13, 148, 136, .07); box-shadow: 0 0 0 3px rgba(13, 148, 136, .12); }
+.qp-dest-btn.qs.on .qp-dot { border-color: #0d9488; background: radial-gradient(circle, #0d9488 45%, transparent 50%); }
+.qp-qs-note { font-size: 12px; color: #0f766e; background: rgba(13, 148, 136, .08); border: 1px solid rgba(13, 148, 136, .25); border-radius: 9px; padding: 7px 10px; margin-bottom: 8px; }
+.qp-qs-note[hidden], .qp-audit-wrap[hidden] { display: none !important; }
+/* Các bước Hậu kiểm: lưới đều, bước đang chọn không bị kéo giãn, luôn thấy tên bước */
+.rec-layout .qs-track-panel .post-steps { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; overflow: visible; margin: 0 0 9px; padding: 0; }
+.rec-layout .qs-track-panel .post-steps .p-step, .rec-layout .qs-track-panel .post-steps .p-step.cur { flex: none; min-width: 0; width: 100%; justify-content: flex-start; padding: 6px 9px; border-radius: 9px; font-size: 11.6px; }
+.rec-layout .qs-track-panel .post-steps .p-step > div:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@container recl (min-width: 900px) { .rec-layout .rz-post:not(.zone-post-pop *) .post-steps { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 
 /* ===== ĐÚNG HẠN / TRỄ HẠN TỪNG KHÂU ===== */
 .zc-sla { display: inline-flex; align-items: center; gap: 4px; width: max-content; max-width: 100%; margin-top: 3px; padding: 1px 7px; border-radius: 99px; font-size: 10.6px; font-weight: 600; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -13495,14 +13530,25 @@ th { font-weight: 600; }
                 <small>
                   ${qp.status === 'pending_assign'
                     ? 'Hồ sơ đã hoàn thành qua QS · <b>Nhân sự Bộ phận QS phụ trách bấm nhận theo dõi trực tiếp</b> (Quản lý QS theo dõi &amp; có thể phân lại)'
-                    : `Nơi theo dõi: ${canUpdateTrack
-                      ? `<button type="button" class="qp-loc-btn" id="qpLocTgl" title="Bấm để chuyển sang ${qp.location === 'post_audit' ? 'Quản lý QS' : 'Bộ phận Hậu kiểm'}"><b>${qp.location === 'post_audit' ? 'Bộ phận Hậu kiểm' : 'Quản lý QS'}</b> ⇄</button>`
-                      : `<b>${qp.location === 'post_audit' ? 'Bộ phận Hậu kiểm' : 'Quản lý QS'}</b>`} · Phụ trách: <b>${esc(qp.assignee || '—')}</b>`}
+                    : `Nơi xử lý: <b id="qpLocLbl">${qp.location === 'qs_mgr' ? 'Bộ phận QS' : 'Bộ phận Hậu kiểm'}</b> · Phụ trách: <b>${esc(qp.assignee || '—')}</b>`}
                 </small>
               </div>
+              <div class="qp-head-r">
+              ${canUpdateTrack ? `
+              <div class="qp-dest hz-dest" role="radiogroup" aria-label="Chọn nơi xử lý Hậu kiểm">
+                <button type="button" role="radio" class="qp-dest-btn qs ${qp.location === 'qs_mgr' ? 'on' : ''}" aria-checked="${qp.location === 'qs_mgr'}" data-qp-dest="qs_mgr"><i class="qp-dot" aria-hidden="true"></i><span><b>Bộ phận QS</b><small>Xác nhận xong ngay</small></span></button>
+                <button type="button" role="radio" class="qp-dest-btn pa ${qp.location !== 'qs_mgr' ? 'on' : ''}" aria-checked="${qp.location !== 'qs_mgr'}" data-qp-dest="post_audit"><i class="qp-dot" aria-hidden="true"></i><span><b>Hậu kiểm</b><small>Theo dõi 6 bước</small></span></button>
+              </div>
+              ` : ''}
               <span class="pill hz-pill ${qp.status === 'done' ? 'ok' : 'purple'}">${esc(postStatusLabel(rec))}</span>
+              </div>
             </div>
 
+            ${canUpdateTrack ? `
+              <div class="qp-qs-note" ${qp.location === 'qs_mgr' ? '' : 'hidden'}>Bộ phận QS xác nhận Hồ sơ đã xong – không cần qua các bước Hậu kiểm. Bấm <b>"Xác nhận xong"</b> để hoàn tất.</div>` : ''}
+            ${!canUpdateTrack && qp.location === 'qs_mgr' && qp.status !== 'pending_assign'
+              ? `<div class="qp-qs-note">${qp.status === 'done' ? 'Bộ phận QS đã xác nhận xong.' : 'Đang ở Bộ phận QS – chờ xác nhận xong.'}</div>` : ''}
+            <div class="qp-audit-wrap" ${qp.location === 'qs_mgr' && qp.status !== 'pending_assign' ? 'hidden' : ''}>
             ${canUpdateTrack ? '<div class="qp-pick-hint">Bấm vào một bước để chọn tiến độ, sau đó bấm "Lưu tiến độ"</div>' : ''}
             <div class="post-steps">
               ${POST_STEPS.map(st => {
@@ -13512,6 +13558,7 @@ th { font-weight: 600; }
                   : `<div class="p-step ${stCls}"><div class="ps-n">${stCls === 'done' ? '✓' : st.n}</div><div>${esc(st.short)}</div></div>`;
               }).join('')}
             </div>
+            </div>
 
             ${qp.note ? `<div class="small" style="margin-bottom:8px;color:var(--ink2)"><b>Ghi chú hiện tại:</b> ${esc(qp.note)}</div>` : ''}
 
@@ -13520,8 +13567,8 @@ th { font-weight: 600; }
                 <div style="font-weight:500;margin-bottom:6px">BP QS nhận theo dõi trực tiếp (không cần chờ QL QS phân chia)</div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
                   <select id="qpClaimLoc" style="height:32px;font-size:12.4px">
-                    <option value="post_audit">Tại Bộ phận Hậu kiểm</option>
-                    <option value="qs_mgr">Tại Quản lý QS</option>
+                    <option value="post_audit">Hậu kiểm (theo dõi 6 bước)</option>
+                    <option value="qs_mgr">Bộ phận QS (xác nhận xong)</option>
                   </select>
                   <select id="qpClaimStep" style="height:32px;font-size:12.4px">
                     ${POST_STEPS.map(s => `<option value="${s.n}">${esc(s.label)}</option>`).join('')}
@@ -13549,7 +13596,7 @@ th { font-weight: 600; }
                 </select>
                 <select id="qpReassignLoc" style="height:30px;font-size:12.2px">
                   <option value="post_audit" ${qp.location !== 'qs_mgr' ? 'selected' : ''}>Tại BP Hậu kiểm</option>
-                  <option value="qs_mgr" ${qp.location === 'qs_mgr' ? 'selected' : ''}>Tại Quản lý QS</option>
+                  <option value="qs_mgr" ${qp.location === 'qs_mgr' ? 'selected' : ''}>Tại Bộ phận QS</option>
                 </select>
                 <button type="button" class="btn xs purple" id="btnQpReassign">Phân lại người phụ trách</button>
               </div>` : ''}
@@ -13779,8 +13826,8 @@ th { font-weight: 600; }
                 <tbody>
                   ${(rec.history || []).slice().reverse().map((h, hi) => `<tr class="${hi === 0 ? 'hs-now' : (Number(h.zone || 1) === nowZ ? 'hs-zone' : '')}">
                     <td class="small" style="white-space:nowrap">${esc(h.time)}</td>
-                    <td class="c"><span class="pill neutral">${esc(h.zone || 1)}</span></td>
-                    <td><b>${esc(h.step)}</b>${hi === 0 ? '<span class="hs-now-tag">Hiện tại</span>' : ''}</td>
+                    <td class="c"><span class="pill neutral">${esc(h.zone || 1)}</span>${hi === 0 ? '<span class="hs-now-tag">Hiện tại</span>' : ''}</td>
+                    <td><b>${esc(h.step)}</b></td>
                     <td>${esc(anonActor(h.actor))}</td>
                     <td>${esc(h.text)}</td>
                   </tr>`).join('') || '<tr><td colspan="5" class="muted c">Chưa có lịch sử</td></tr>'}
@@ -14031,12 +14078,29 @@ th { font-weight: 600; }
       }
 
       // Hoàn nguyên trường đã chỉnh sửa
+      // Popup chi tiết chỉnh sửa: bấm ra ngoài / Esc để đóng
+      function closeEdPops() {
+        $$('.ed-hint .ed-det').forEach(d => { d.hidden = true; });
+        $$('.ed-hint.open').forEach(h => { h.classList.remove('open'); const b = h.querySelector('.ed-tg'); if (b) b.setAttribute('aria-expanded', 'false'); });
+      }
+      if (!window.__edPopBound) {
+        window.__edPopBound = true;
+        document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.ed-hint')) closeEdPops(); }, true);
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.querySelector('.ed-hint.open')) { closeEdPops(); e.stopPropagation(); } }, true);
+      }
       $$('[data-edtg]').forEach(btn => btn.onclick = (e) => {
         e.preventDefault(); e.stopPropagation();
         const det = btn.nextElementSibling; if (!det) return;
-        det.hidden = !det.hidden;
-        btn.setAttribute('aria-expanded', String(!det.hidden));
-        btn.closest('.ed-hint').classList.toggle('open', !det.hidden);
+        const willOpen = det.hidden;
+        closeEdPops();
+        if (!willOpen) return;
+        det.hidden = false;
+        btn.setAttribute('aria-expanded', 'true');
+        btn.closest('.ed-hint').classList.add('open');
+        // Popup nổi: tràn mép phải thì lật sang canh phải
+        det.classList.remove('flip');
+        const box = (btn.closest('.modal-card, .modal-box, .modal') || document.body).getBoundingClientRect();
+        if (det.getBoundingClientRect().right > Math.min(box.right, window.innerWidth) - 8) det.classList.add('flip');
       });
       $$('[data-rev]').forEach(btn => btn.onclick = () => {
         const k = btn.dataset.rev;
@@ -14066,10 +14130,28 @@ th { font-weight: 600; }
         rec.history.push({ id: DB.nextId++, time: t, zone: 5, step: '5. Hậu kiểm', actor, text: msg });
       };
 
+      if ($('#qpClaimLoc')) {
+        const syncClaim = () => {
+          const qs = $('#qpClaimLoc').value === 'qs_mgr';
+          if ($('#qpClaimStep')) $('#qpClaimStep').style.display = qs ? 'none' : '';
+          if ($('#btnQpClaim')) $('#btnQpClaim').textContent = qs ? 'Nhận & xác nhận xong' : 'Nhận theo dõi ngay';
+        };
+        $('#qpClaimLoc').onchange = syncClaim;
+        syncClaim();
+      }
       if ($('#btnQpClaim')) {
         $('#btnQpClaim').onclick = () => {
           const p = ensurePostObj();
           const loc = $('#qpClaimLoc').value === 'qs_mgr' ? 'qs_mgr' : 'post_audit';
+          if (loc === 'qs_mgr') {
+            const noteQs = $('#qpClaimNote').value.trim();
+            p.status = 'tracking';
+            p.location = 'qs_mgr';
+            p.assignee = u.name;
+            p.note = noteQs;
+            qpFinish('qs_mgr');
+            return;
+          }
           const stepNum = Number($('#qpClaimStep').value) || 1;
           const noteTxt = $('#qpClaimNote').value.trim();
           const stepObj = POST_STEPS.find(s => s.n === stepNum) || POST_STEPS[0];
@@ -14092,7 +14174,7 @@ th { font-weight: 600; }
         // Bấm vào bước / nơi theo dõi chỉ chọn tạm; bấm "Lưu tiến độ" mới ghi nhận & cập nhật nhật ký
         const p0 = ensurePostObj();
         const draft = { step: Number(p0.step) || 1, location: p0.location === 'qs_mgr' ? 'qs_mgr' : 'post_audit' };
-        const locName = l => l === 'post_audit' ? 'Bộ phận Hậu kiểm' : 'Quản lý QS';
+        const locName = l => l === 'post_audit' ? 'Bộ phận Hậu kiểm' : 'Bộ phận QS';
         const paintDraft = () => {
           $$('[data-qp-step]').forEach(b => {
             const n = Number(b.dataset.qpStep);
@@ -14101,11 +14183,11 @@ th { font-weight: 600; }
             const ps = b.querySelector('.ps-n');
             if (ps) ps.textContent = n < draft.step ? '✓' : n;
           });
-          const lt = $('#qpLocTgl');
-          if (lt) {
-            lt.innerHTML = `<b>${locName(draft.location)}</b> ⇄`;
-            lt.title = `Bấm để chuyển sang ${locName(draft.location === 'post_audit' ? 'qs_mgr' : 'post_audit')}`;
-          }
+          const isQs = draft.location === 'qs_mgr';
+          $$('[data-qp-dest]').forEach(b => { const on = b.dataset.qpDest === draft.location; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+          const aw = $('.qp-audit-wrap'); if (aw) aw.hidden = isQs;
+          const qn = $('.qp-qs-note'); if (qn) qn.hidden = !isQs;
+          const ll = $('#qpLocLbl'); if (ll) ll.textContent = locName(draft.location);
           const changed = draft.step !== (Number(p0.step) || 1) || draft.location !== (p0.location === 'qs_mgr' ? 'qs_mgr' : 'post_audit');
           const hint = $('.qp-pick-hint');
           if (hint) {
@@ -14117,26 +14199,25 @@ th { font-weight: 600; }
           }
           const sb = $('#btnQpUpdate');
           if (sb) {
-            const fin = draft.step >= POST_STEPS.length;
+            const fin = isQs || draft.step >= POST_STEPS.length;
             sb.classList.toggle('qp-dirty', changed);
             sb.classList.toggle('primary', !fin);
             sb.classList.toggle('good', fin);
-            sb.textContent = fin ? 'Hoàn tất theo dõi' : 'Lưu tiến độ';
+            sb.textContent = isQs ? 'Xác nhận xong' : (fin ? 'Hoàn tất theo dõi' : 'Lưu tiến độ');
+            if (isQs) sb.classList.add('qp-dirty');
           }
         };
         $$('[data-qp-step]').forEach(b => b.onclick = () => {
           draft.step = Number(b.dataset.qpStep);
           paintDraft();
         });
-        if ($('#qpLocTgl')) {
-          $('#qpLocTgl').onclick = () => {
-            draft.location = draft.location === 'qs_mgr' ? 'post_audit' : 'qs_mgr';
-            paintDraft();
-          };
-        }
+        $$('[data-qp-dest]').forEach(b => b.onclick = () => {
+          draft.location = b.dataset.qpDest === 'qs_mgr' ? 'qs_mgr' : 'post_audit';
+          paintDraft();
+        });
         paintDraft();
         $('#btnQpUpdate').onclick = () => {
-          if (draft.step >= POST_STEPS.length) { qpFinish(draft.location); return; }
+          if (draft.location === 'qs_mgr' || draft.step >= POST_STEPS.length) { qpFinish(draft.location); return; }
           const p = ensurePostObj();
           const prevLoc = p.location === 'qs_mgr' ? 'qs_mgr' : 'post_audit';
           const loc = draft.location;
@@ -14165,7 +14246,9 @@ th { font-weight: 600; }
           p.status = 'done';
           p.step = 6;
           p.note = noteTxt;
-          const msg = `Hoàn tất theo dõi 5. Hậu kiểm${noteTxt ? ' – ' + noteTxt : ''}`;
+          const msg = p.location === 'qs_mgr'
+            ? `Bộ phận QS (${u.name}) xác nhận xong – hoàn tất 5. Hậu kiểm${noteTxt ? ' – ' + noteTxt : ''}`
+            : `Hoàn tất theo dõi 5. Hậu kiểm${noteTxt ? ' – ' + noteTxt : ''}`;
           logPost(p, msg);
           addAudit('5. Hậu kiểm', 'Hoàn tất theo dõi', rec.doc_no);
           saveDB();
