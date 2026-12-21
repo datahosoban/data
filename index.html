@@ -4248,11 +4248,16 @@ tr.bid-new select { width: 100%; min-width: 120px; padding: 5px 8px; font-size: 
 .ttp-v.miss { background: #fef3c7; color: #92400e; }
 .ttp-v.ed { background: #dcfce7; }
 .ttp-page { position: relative; }
-.ttp-gc { position: absolute; z-index: 5; width: 280px; max-height: 260px; overflow: auto; background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; box-shadow: 0 12px 30px rgba(15, 23, 42, .22); padding: 6px; font: 13px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.ttp-gc { position: absolute; z-index: 5; width: min(300px, calc(100% - 16px)); max-height: 260px; overflow: auto; background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; box-shadow: 0 12px 30px rgba(15, 23, 42, .22); padding: 6px; font: 13px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; }
 .ttp-gc-h { font-size: 11px; color: #64748b; padding: 2px 6px 5px; }
 .ttp-gc button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 7px 8px; border-radius: 7px; cursor: pointer; color: #0f172a; font: inherit; }
 .ttp-gc button:hover { background: #e0f2fe; }
 .ttp-gc button.on { background: #dcfce7; font-weight: 600; }
+.ttp-gc button b { font-weight: inherit; display: block; }
+.ttp-gc button small { display: block; font-size: 11px; color: #64748b; font-weight: 400; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ttp-gc-e { font-size: 12px; color: #92400e; background: #fef3c7; border-radius: 7px; padding: 7px 8px; margin: 2px 0 4px; }
+.ttp-gc-d { display: flex; align-items: center; gap: 8px; padding: 7px 6px 3px; margin-top: 3px; border-top: 1px solid #f1f5f9; font-size: 12px; color: #475569; }
+.ttp-gc-d input { flex: 1; min-width: 0; height: 32px; font: 13px system-ui, sans-serif; padding: 0 8px; border: 1px solid #cbd5e1; border-radius: 7px; }
 .ttp-nm .ttp-v { font-weight: bold; }
 .ttp-gc-f { font-size: 11px; color: #94a3b8; padding: 4px 6px 2px; border-top: 1px solid #f1f5f9; margin-top: 3px; }
 @media (max-width: 640px) {
@@ -4267,6 +4272,7 @@ tr.bid-new select { width: 100%; min-width: 120px; padding: 5px 8px; font-size: 
   .ttp-sg > div { gap: 36px; }
 }
 @media print { .ttp-bar { display: none; } }
+.np-link-ok { margin-left: 8px; font-size: 11px; color: #15803d; background: #dcfce7; border-radius: 999px; padding: 1px 8px; }
 .np-form .np-sec { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-top: 6px; padding: 7px 2px 2px; border-top: 1px dashed var(--line); }
 .np-form .np-sec b { font-size: 12.6px; font-weight: 600; color: var(--brand-d); }
 .np-form .np-sec span { font-size: 11.2px; color: var(--muted); }
@@ -12068,9 +12074,42 @@ th { font-weight: 600; }
   const ttHeadList = (bid) => ttPeople(bid, ['mgmt', 'mgmt_deputy'], ['B7', 'B12']);
   const ttGcList = (bid) => {
     const seen = new Set();
-    return (DB.gencons || []).filter(g => Number(g.board_id) === Number(bid))
+    const own = (DB.gencons || []).filter(g => Number(g.board_id) === Number(bid));
+    return (own.length ? own : (DB.gencons || []))
       .map(g => String(g.company || '').trim()).filter(n => n && !seen.has(norm(n)) && seen.add(norm(n)));
   };
+  // Các ngày có trong dữ liệu của Hợp đồng: văn bản trong Kho Hồ sơ Nhà thầu (Hợp đồng trước) + ngày ký đã lưu ở TQT khác
+  function hdInfo(bid, contractNo) {
+    const L = setContractLink(bid, contractNo);
+    if (!L || (!L.docs.length && !L.recs.length)) return null;
+    const hd0 = L.hd.slice().sort((x, y) => String(x.doc_date || '').localeCompare(String(y.doc_date || '')))[0];
+    const recs = L.recs.slice().sort((a, b) => String(b.submitted_at || '').localeCompare(String(a.submitted_at || '')));
+    const byId = (id) => (DB.records || []).find(r => Number(r.id) === Number(id));
+    const project = ((recs.find(r => r.project) || {}).project
+      || L.docs.map(d => d.record_id && byId(d.record_id)).filter(Boolean).map(r => r.project).find(Boolean) || '').trim();
+    const gc = project ? gcOfProject(bid, project) : null;
+    return {
+      L, contractor: L.contractor || '', project,
+      pkg: (hd0 && hd0.title) || (recs.find(r => r.contract_name) || {}).contract_name || '',
+      val: L.arcVal || 0, prev: L.doneVal || 0,
+      sign: hd0 && /^\d{4}-\d{2}-\d{2}/.test(hd0.doc_date || '') ? String(hd0.doc_date).slice(0, 10) : '',
+      gencon: gc ? gc.company : ''
+    };
+  }
+  function ttSignDates(bid, contractNo, selfId) {
+    const k = norm(contractNo || '');
+    if (!k) return [];
+    const dmy = (x) => { const m = String(x || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
+    const out = [], seen = new Set();
+    const add = (d, sub) => { const v = dmy(d); if (v && !seen.has(v)) { seen.add(v); out.push({ v, sub }); } };
+    const docs = (DB.archives || []).filter(d => setInBoard(d, bid) && !isInternalDoc(d) && norm(d.contract || '') === k && ['Hợp đồng', 'Phụ lục', 'Phụ lục phát sinh'].includes(normArcCat(d.category)));
+    const rank = (d) => (normArcCat(d.category) === 'Hợp đồng' ? 0 : 1);
+    docs.slice().sort((a, b) => rank(a) - rank(b) || String(a.doc_date || '').localeCompare(String(b.doc_date || '')))
+      .forEach(d => add(d.doc_date, `${normArcCat(d.category) || 'Văn bản'}${d.ref_no ? ' số ' + d.ref_no : ''}${d.title ? ' – ' + d.title : ''}`));
+    (DB.settlements || []).filter(x => Number(x.board_id) === Number(bid) && Number(x.id) !== Number(selfId) && norm(x.contract_no || '') === k && x.sign_date)
+      .forEach(x => add(x.sign_date, `Đã dùng ở Thanh quyết toán: ${x.content || ''}`));
+    return out;
+  }
   // Địa danh của Ban: "Ban QLDA Sài Gòn" → "Sài Gòn" (dùng cho tiêu đề, nơi lập, Căn cứ, chữ ký)
   function ttPlace(bid) {
     const n = String(boardName(bid) || '').trim();
@@ -12099,7 +12138,7 @@ th { font-weight: 600; }
       ngay_ky: dmy(v.sign_date || (hd && hd.doc_date) || ''),
       loai_hs: isQt ? 'Quyết toán' : ('Thanh toán' + (round ? ' đợt ' + round : '')),
       muc_dich: String(v.package_name || (hd && hd.title) || (rec && rec.contract_name) || L.name || '').trim(),
-      tong_thau: String(v.gencon_name || (gc && gc.company) || (ttGcList(bid).length === 1 ? ttGcList(bid)[0] : '')).trim(),
+      tong_thau: String(v.gencon_name || (gc && gc.company) || ((rec && rec.project && gcOfProject(bid, rec.project)) || {}).company || ttGcList(bid)[0] || '').trim(),
       nha_thau: String(v.contractor_name || (rec && rec.contractor) || '').trim(),
       gthd_pl: money(num(v.contract_val) || L.arcVal),
       gtthlk: money(num(v.perf_cum) || (prev + curr)),
@@ -12250,33 +12289,44 @@ th { font-weight: 600; }
       el.addEventListener('input', () => { el.classList.remove('miss'); el.classList.add('ed'); $$(`.ttp-v[data-k="${el.dataset.k}"]`, ov).forEach(x => { if (x !== el) { x.textContent = el.textContent; x.classList.add('ed'); } }); });
       el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } });
     });
-    // Bấm vào Tổng thầu / Người lập / Trưởng BQLDA: hiện danh sách có sẵn để chọn nhanh
+    // Bấm vào Tổng thầu / Người lập / Trưởng BQLDA / Ngày ký: hiện danh sách có sẵn để chọn nhanh
+    const hdNo = String((cur && cur.contract_no) || s.contract_no || '').trim();
     const PICK = {
       tong_thau: { t: 'Chọn Tổng thầu đã có', l: ttGcList(s.board_id) },
       nguoi_lap: { t: 'Chọn người lập (Bộ phận QS)', l: ttQsList(s.board_id) },
-      truong_ban: { t: 'Chọn Trưởng / Phó Ban QLDA', l: ttHeadList(s.board_id) }
+      truong_ban: { t: 'Chọn Trưởng / Phó Ban QLDA', l: ttHeadList(s.board_id) },
+      ngay_ky: { t: `Ngày ký theo dữ liệu Hợp đồng ${hdNo}`, l: ttSignDates(s.board_id, hdNo, s.id), date: true, empty: 'Chưa có ngày trong dữ liệu của Hợp đồng này' }
     };
+    const setK = (k, val) => $$(`.ttp-v[data-k="${k}"]`, ov).forEach(x => { x.textContent = val; x.classList.remove('miss'); x.classList.add('ed'); });
+    const closePops = () => $$('.ttp-gc', ov).forEach(x => x.remove());
     Object.keys(PICK).forEach(k => $$(`.ttp-v[data-k="${k}"]`, ov).forEach(el => {
       el.addEventListener('click', () => {
-        $$('.ttp-gc', ov).forEach(x => x.remove());
-        const list = PICK[k].l;
-        if (!list.length) return;
+        closePops();
+        const P = PICK[k], list = P.l.map(n => (typeof n === 'string' ? { v: n } : n));
+        if (!list.length && !P.date) return;
         const pop = document.createElement('div');
         pop.className = 'ttp-gc';
-        pop.innerHTML = `<div class="ttp-gc-h">${esc(PICK[k].t)}</div>${list.map(n => `<button type="button" data-gc="${esc(n)}" class="${norm(n) === norm(el.textContent) ? 'on' : ''}">${esc(n)}</button>`).join('')}<div class="ttp-gc-f">hoặc gõ tên khác</div>`;
+        const cur0 = norm(el.textContent);
+        const iso = (() => { const m = el.textContent.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : ''; })();
+        pop.innerHTML = `<div class="ttp-gc-h">${esc(P.t)}</div>`
+          + (list.length ? list.map(o => `<button type="button" data-gc="${esc(o.v)}" class="${norm(o.v) === cur0 ? 'on' : ''}"><b>${esc(o.v)}</b>${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</button>`).join('') : `<div class="ttp-gc-e">${esc(P.empty || '')}</div>`)
+          + (P.date ? `<label class="ttp-gc-d"><span>Chọn ngày khác</span><input type="date" value="${iso}"></label>` : '<div class="ttp-gc-f">hoặc gõ tên khác</div>');
         const page = $('.ttp-page', ov), pr = page.getBoundingClientRect(), r = el.getBoundingClientRect();
         pop.style.top = (r.bottom - pr.top + 4) + 'px';
-        pop.style.left = Math.max(8, Math.min(r.left - pr.left, pr.width - 290)) + 'px';
+        pop.style.left = Math.max(8, Math.min(r.left - pr.left, pr.width - 300)) + 'px';
         page.appendChild(pop);
-        pop.addEventListener('mousedown', (e) => e.preventDefault());
-        $$('[data-gc]', pop).forEach(b => b.onclick = () => {
-          $$(`.ttp-v[data-k="${k}"]`, ov).forEach(x => { x.textContent = b.dataset.gc; x.classList.remove('miss'); x.classList.add('ed'); });
-          pop.remove(); el.blur();
+        pop.addEventListener('mousedown', (e) => { if (!e.target.closest('input')) e.preventDefault(); });
+        $$('[data-gc]', pop).forEach(b => b.onclick = () => { setK(k, b.dataset.gc); pop.remove(); el.blur(); });
+        const di = $('input[type=date]', pop);
+        if (di) di.addEventListener('change', () => {
+          const m = di.value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+          if (m) { setK(k, `${m[3]}/${m[2]}/${m[1]}`); pop.remove(); }
         });
         try { pop.scrollIntoView({ block: 'nearest' }); } catch (e) { /* bỏ qua */ }
       });
-      el.addEventListener('blur', () => setTimeout(() => $$('.ttp-gc', ov).forEach(x => x.remove()), 120));
+      el.addEventListener('blur', () => setTimeout(() => { $$('.ttp-gc', ov).forEach(x => { if (!x.contains(document.activeElement)) x.remove(); }); }, 150));
     }));
+    ov.addEventListener('pointerdown', (e) => { if (!e.target.closest('.ttp-gc, .ttp-v')) closePops(); });
     const vals = () => { const o = {}; $$('.ttp-v', ov).forEach(el => { if (!(el.dataset.k in o)) o[el.dataset.k] = el.classList.contains('miss') ? '' : el.textContent.trim(); }); return o; };
     $('[data-ttp-dl]', ov).onclick = () => ttExportWord(s, cur, vals());
     $('[data-ttp-reset]', ov).onclick = () => { close(); ttPreview(s, cur); };
@@ -12314,10 +12364,10 @@ th { font-weight: 600; }
         ${money('paid_curr', 'Thanh toán kỳ này (VNĐ)')}
         <label class="fld"><span class="fl">Giá trị còn lại (tự tính)</span><input id="seRemain" readonly value="${fmtMoney(setRemain(s.contract_val, s.paid_prev, s.paid_curr))}"></label>
         <label class="fld"><span class="fl">Người phụ trách</span><input name="pic" list="dlBidPpl" value="${esc(s.pic || '')}"></label>
-        <div class="np-sec full"><b>📄 Thông tin Tờ trình</b><span>Để trống ô nào thì Tờ trình tự lấy số liệu khớp (gợi ý mờ trong ô)</span></div>
         <label class="fld"><span class="fl">Tổng thầu</span>
           <select name="gencon_name"><option value="">— Tự lấy theo Dự án —</option>${(() => { const l = ttGcList(bid); if (s.gencon_name && !l.some(n => norm(n) === norm(s.gencon_name))) l.push(s.gencon_name); return l.map(n => `<option value="${esc(n)}" ${norm(n) === norm(s.gencon_name || '') ? 'selected' : ''}>${esc(n)}</option>`).join(''); })()}</select>
         </label>
+        <div class="np-sec full"><b>📄 Thông tin Tờ trình</b><span>Để trống ô nào thì Tờ trình tự lấy số liệu khớp (gợi ý mờ trong ô)</span></div>
         <label class="fld"><span class="fl">Ngày ký Hợp đồng</span><input type="date" name="sign_date" value="${esc(s.sign_date || '')}"></label>
         <label class="fld tt-wide"><span class="fl">Gói thầu</span><input name="package_name" value="${esc(s.package_name || '')}" placeholder="Tự lấy tên Hợp đồng"></label>
         ${money('perf_cum', 'Thực hiện lũy kế đến kỳ này (VNĐ)')}
@@ -12357,19 +12407,33 @@ th { font-weight: 600; }
       const box = $('#seLink');
       const L = setContractLink(bid, f.contract_no.value, f.record_id.value);
       if (!L || (!L.docs.length && !L.recs.length)) { box.hidden = true; box.innerHTML = ''; return; }
+      let filled = [];
       if (autofill) {
-        if (!parseNum(f.contract_val.value) && L.arcVal) setMoney('contract_val', L.arcVal);
-        if (!parseNum(f.paid_prev.value) && L.doneVal) setMoney('paid_prev', L.doneVal);
-        fillIfEmpty('contractor_name', L.contractor);
-        fillIfEmpty('project_name', L.name);
-        const hd0 = L.hd.slice().sort((x, y) => String(x.doc_date || '').localeCompare(String(y.doc_date || '')))[0];
-        if (hd0 && /^\d{4}-\d{2}-\d{2}/.test(hd0.doc_date || '')) fillIfEmpty('sign_date', String(hd0.doc_date).slice(0, 10));
+        const H = hdInfo(bid, f.contract_no.value) || {};
+        const put = (k, val, lbl, isMoney) => {
+          const el = f[k];
+          if (!el) return;
+          const now = String(el.value || '').trim();
+          if (!val) { if (now && el.dataset.auto === now) { el.value = ''; el.dataset.auto = ''; } return; }
+          if (now && el.dataset.auto !== now && !(isMoney && !parseNum(now))) return;
+          if (el.tagName === 'SELECT' && !Array.from(el.options).some(o => o.value === val)) el.add(new Option(val, val));
+          if (isMoney) setMoney(k, val); else el.value = val;
+          el.dataset.auto = String(el.value || '').trim();
+          if (now !== el.dataset.auto) filled.push(lbl);
+        };
+        put('contractor_name', H.contractor, 'Nhà thầu');
+        put('project_name', H.project, 'Dự án');
+        put('contract_val', H.val, 'Giá trị HĐ', true);
+        put('paid_prev', H.prev, 'Đã TT kỳ trước', true);
+        put('sign_date', H.sign, 'Ngày ký');
+        put('package_name', H.pkg, 'Gói thầu');
+        put('gencon_name', H.gencon, 'Tổng thầu');
         sync();
       }
       const rec = payRecs.find(r => Number(r.id) === Number(f.record_id.value));
       box.hidden = false;
       box.innerHTML = `
-        <div class="np-link-h">Số liệu liên kết · <b>${esc(f.contract_no.value.trim())}</b></div>
+        <div class="np-link-h">Số liệu liên kết · <b>${esc(f.contract_no.value.trim())}</b>${filled.length ? `<span class="np-link-ok">✓ Đã tự điền từ Hợp đồng: ${esc(filled.join(', '))}</span>` : ''}</div>
         <div class="np-link-row"><span class="np-link-src">Kho Hồ sơ Nhà thầu</span>
           <span>${L.hd.length ? `Hợp đồng ${fmtMoney(L.hdVal)}` : '<i>Chưa có Hợp đồng trong Kho</i>'}${L.pl.length ? ` + ${L.pl.length} Phụ lục ${fmtMoney(L.plVal)}` : ''}${L.arcVal ? ` = <b>${fmtMoney(L.arcVal)}</b>` : ''}</span>
           ${L.arcVal ? '<button type="button" class="btn xs" data-use="contract_val">Dùng cho Giá trị HĐ</button>' : ''}</div>
@@ -12397,15 +12461,15 @@ th { font-weight: 600; }
         if (isNew || !s.contract_no) { f.contract_val.value = ''; f.paid_prev.value = ''; }
       }
       fillIfEmpty('contractor_name', r.contractor);
-      fillIfEmpty('project_name', r.contract_name);
+      fillIfEmpty('project_name', r.project || '');
       fillIfEmpty('content', `${r.pay_round === QT_ROUND ? 'Quyết toán' : 'Thanh toán' + (r.pay_round ? ' đợt ' + r.pay_round : '')}${r.contract_name ? ' – ' + r.contract_name : ''}`);
       fillIfEmpty('pic', r.pic || r.holder || '');
       if (!parseNum(f.paid_curr.value) && r.amount) setMoney('paid_curr', r.amount);
       drawLink(true);
     };
     $$('.bid-money', f).forEach(el => el.addEventListener('input', () => { const n = parseNum(el.value); el.value = n ? fmtMoney(n) : ''; sync(); }));
-    setFillFromContract(f, k => `[name="${k}"]`, ctMap);
     f.record_id.onchange = applyRec;
+    f.contract_no.addEventListener('input', () => { if (ctMap.has(f.contract_no.value.trim())) drawLink(true); });
     f.contract_no.addEventListener('change', () => drawLink(true));
     if (isNew && s.record_id) applyRec(); else drawLink(false);
     f.addEventListener('input', syncTt);
