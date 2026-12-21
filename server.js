@@ -368,7 +368,8 @@ async function mergeList(fullArr, subArr, ctx, o) {
     if (sItem._v == null && f._v != null && sItem.created_at && f.created_at && sItem.created_at !== f.created_at) {
       keep.push(f); news.push(sItem); continue; // trùng mã với mục khác → thêm như mục mới
     }
-    if (sameItem(sItem, f, o.ignore)) { keep.push(f); continue; }
+    const forced = o.force ? await o.force(sItem, f) : false; // vd: Admin đặt lại mật khẩu (trường mật khẩu không tính khi so sánh)
+    if (!forced && sameItem(sItem, f, o.ignore)) { keep.push(f); continue; }
     if ((Number(sItem._v) || 0) >= fv || mine) {
       const m = await o.onUpdate(sItem, f);
       keep.push(m ? stamp(m) : f);
@@ -386,6 +387,11 @@ async function mergeList(fullArr, subArr, ctx, o) {
   }
   return keep;
 }
+
+// Admin / Hành chính đặt lại mật khẩu cho tài khoản: client gửi mật khẩu mới dạng chữ thường (chưa băm)
+const isNewPlainPw = async (s, f) => !!(s && s.password && !isHashed(s.password) && String(s.password).length >= 6
+  && !(await bcrypt.compare(String(s.password), String((f && f.password) || ''))));
+const pwFrom = async (s, f) => (await isNewPlainPw(s, f)) ? bcrypt.hash(String(s.password), 10) : f.password;
 
 async function mergeDB(full, sub, actor, ctx) {
   const out = clone(full);
@@ -451,18 +457,24 @@ async function mergeDB(full, sub, actor, ctx) {
     const inScope = (u) => !!u && (isAdmin || Number(u.board_id) === bid);
     out.users = await mergeList(full.users, sub.users, ctx, {
       ignore: ['password'],
+      force: isNewPlainPw,
       // Tài khoản ẩn không gửi xuống client (trừ chính mình) → không cho client sửa/xóa, tránh xóa nhầm khi lưu
       canWrite: (u) => inScope(u) && !(u.role === 'admin' && !isAdmin) && (isAdmin || !u.hidden || Number(u.id) === Number(actor.userId)),
-      onUpdate: (s, u) => {
+      onUpdate: async (s, u) => {
         const m = clone(s);
+        m.username = u.username; // không đổi tên đăng nhập
         if (!isAdmin) { m.role = u.role; m.board_id = u.board_id; }
-        m.password = u.password; // giữ hash cũ
+        if (['admin', 'admin_sub'].includes(m.role)) m.hidden = true;
+        m.password = await pwFrom(s, u); // giữ hash cũ, trừ khi được đặt mật khẩu mới
         return m;
       },
       onNew: async (s) => {
         if (full.acct_seed_v1 && isDemoAcct(s)) return null; // tài khoản mẫu cũ đã gỡ: máy còn bản cũ không thêm lại
+        const un = lc(s.username);
+        if (!un || full.users.some((x) => lc(x.username) === un && Number(x.id) !== Number(s.id)) || full.contractors.some((x) => lc(x.username) === un)) return null; // trùng tên đăng nhập
         const m = clone(s);
-        if (!isAdmin) { m.board_id = bid; if (m.role === 'admin') m.role = 'admin_office'; }
+        if (!isAdmin) { m.board_id = bid; if (['admin', 'admin_sub'].includes(m.role)) m.role = 'admin_office'; } // Hành chính không tạo được tài khoản Admin
+        if (['admin', 'admin_sub'].includes(m.role)) m.hidden = true; // tài khoản Admin luôn ẩn
         m.password = (s.password && !isHashed(s.password)) ? await bcrypt.hash(String(s.password), 10) : (s.password || await bcrypt.hash(DEF_PW, 10));
         return m;
       }
@@ -483,9 +495,12 @@ async function mergeDB(full, sub, actor, ctx) {
     const inScope = (c) => !!c && (isAdmin || Number(c.board_id) === bid);
     out.contractors = await mergeList(full.contractors, sub.contractors, ctx, {
       ignore: ['password'],
+      force: isNewPlainPw,
       canWrite: inScope,
-      onUpdate: (s, c) => { const m = clone(s); if (!isAdmin) m.board_id = c.board_id; m.password = c.password; return m; },
+      onUpdate: async (s, c) => { const m = clone(s); if (!isAdmin) m.board_id = c.board_id; m.password = await pwFrom(s, c); return m; },
       onNew: async (s) => {
+        const un = lc(s.username);
+        if (!un || full.users.some((x) => lc(x.username) === un) || full.contractors.some((x) => lc(x.username) === un && Number(x.id) !== Number(s.id))) return null; // trùng tên đăng nhập
         const m = clone(s); if (!isAdmin) m.board_id = bid;
         m.password = (s.password && !isHashed(s.password)) ? await bcrypt.hash(String(s.password), 10) : (s.password || await bcrypt.hash(DEF_PW, 10));
         return m;
@@ -639,6 +654,18 @@ app.post('/api/ping', jsonBody, async (req, res) => {
     if (req.body && req.body.leave) { await presLeave(actor); return res.json({ ok: true }); }
     await presTouch(actor);
     res.json({ now: Date.now(), ...presFor(await presDB(), actor) });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// --- Kiểm tra tên đăng nhập còn trống (Admin / Hành chính tạo tài khoản: so trên toàn hệ thống, kể cả tài khoản ẩn) ---
+app.get('/api/username-free', async (req, res) => {
+  try {
+    const actor = await getActor(req);
+    if (!actor || actor.type !== 'staff' || !['admin', 'admin_sub', 'admin_office'].includes(actor.role)) return res.status(403).json({ error: 'forbidden' });
+    const k = lc(req.query.u);
+    if (!k) return res.json({ free: false });
+    const db = await loadDB();
+    res.json({ free: !db.users.some((x) => lc(x.username) === k) && !db.contractors.some((x) => lc(x.username) === k) });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 

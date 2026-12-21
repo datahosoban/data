@@ -5116,6 +5116,10 @@ th { font-weight: 600; }
       const D = db(); const s = getS();
       if (path === '/api/public/boards') return J(200, { boards: [] }); // danh sách Ban chỉ hiện sau khi đăng nhập
       if (path === '/api/me') return J(200, s ? { authed: true, actor: s } : { authed: false });
+      if (path === '/api/username-free') {
+        const k = String(new URL(url, 'http://local/').searchParams.get('u') || '').trim().toLowerCase();
+        return J(200, { free: !!k && !(D.users || []).some(x => String(x.username || '').toLowerCase() === k) && !(D.contractors || []).some(x => String(x.username || '').toLowerCase() === k) });
+      }
       if (path === '/api/login') {
         if (b.tab === 'contractor') {
           const c = (D.contractors || []).find(x => eqi(x.username, b.username) && x.password === b.password && (b.boardId == null || Number(x.board_id) === Number(b.boardId)));
@@ -6978,6 +6982,10 @@ th { font-weight: 600; }
       || DB.contractors.some(x => String(x.username || '').toLowerCase() === k);
   };
 
+  // Hành chính chỉ thấy tài khoản Ban mình → hỏi máy chủ để tránh trùng với tài khoản ẩn / Ban khác
+  async function usernameFreeOnServer(uname) {
+    try { const r = await API.get('/api/username-free?u=' + encodeURIComponent(uname)); return !r || r.free !== false; } catch (_) { return true; }
+  }
   const realUser = () => findAccount(S.realUserId, S.realUserType);
   const isRealAdmin = () => { const u = realUser(); return !!(u && u.role === 'admin'); };
   const currentUser = () => {
@@ -14976,10 +14984,10 @@ th { font-weight: 600; }
     const b = activeBoard();
 
     const visUsers = DB.users.filter(x => {
-      if (isAdm) return aid === ALL_BOARDS_ID || !x.board_id || Number(x.board_id) === Number(aid);
+      if (isAdm) return true; // Admin chính thấy tất cả tài khoản của mọi Ban (kể cả tài khoản Admin ẩn)
       return !x.hidden && !isAdminRole(x.role) && Number(x.board_id) === Number(b.id);
     });
-    const visContractors = DB.contractors.filter(c => isAdm ? (aid === ALL_BOARDS_ID || Number(c.board_id) === Number(aid)) : Number(c.board_id) === Number(b.id));
+    const visContractors = DB.contractors.filter(c => isAdm ? true : Number(c.board_id) === Number(b.id));
     const pendingRegs = [];
     visContractors.forEach(c => {
       (c.people || []).forEach(p => {
@@ -15165,7 +15173,7 @@ th { font-weight: 600; }
           <label class="fld"><span>Tên đăng nhập <span class="req">*</span></span><input name="username" required ${ex ? 'readonly' : ''} value="${esc(ex ? ex.username : '')}"></label>
           <label class="fld"><span>Mật khẩu ${ex ? '(để trống nếu giữ)' : '(để trống = mặc định 111111)'}</span><input name="password" type="password" minlength="6" placeholder="${ex ? '' : 'Mặc định: 111111'}"></label>
           <label class="fld"><span>Họ và tên <span class="req">*</span></span><input name="name" required value="${esc(ex ? ex.name : '')}"></label>
-          <label class="fld"><span>Vai trò</span><select name="role">${roleOpts.map(r => `<option value="${r}" ${ex && ex.role === r ? 'selected' : ''}>${esc(roleLabel(r))}</option>`).join('')}</select></label>
+          <label class="fld"><span>Vai trò</span><select name="role">${roleOpts.map(r => `<option value="${r}" ${(ex ? ex.role === r : r === 'qs_staff') ? 'selected' : ''}>${esc(roleLabel(r))}</option>`).join('')}</select></label>
           <label class="fld full"><span>Ban QLDA</span>
             ${isAdm ? `<select name="board_id">${DB.boards.map(bd => `<option value="${bd.id}" ${ex && Number(ex.board_id) === Number(bd.id) ? 'selected' : ''}>${esc(bd.name)}</option>`).join('')}</select>`
               : `<input value="${esc(b.name)}" readonly><input type="hidden" name="board_id" value="${b.id}">`}
@@ -15180,11 +15188,12 @@ th { font-weight: 600; }
           </div>
         </form>`);
       $('#ufCan').onclick = () => UI.closeModal();
-      $('#usrForm').onsubmit = (e) => {
+      $('#usrForm').onsubmit = async (e) => {
         e.preventDefault();
         const fd = Object.fromEntries(new FormData(e.target));
         const uname = String(fd.username || '').trim();
-        if (!ex && (usernameTaken(uname))) {
+        if (!ex && !/^[A-Za-z0-9._-]{3,32}$/.test(uname)) return toast('Tên đăng nhập 3–32 ký tự: chữ không dấu, số, dấu . _ -', 1);
+        if (!ex && (usernameTaken(uname) || !(await usernameFreeOnServer(uname)))) {
           return toast('Tên đăng nhập đã tồn tại', 1);
         }
         if (!ex && !fd.password && isAdminRole(fd.role)) return toast('Tài khoản Admin cần đặt mật khẩu riêng', 1);
@@ -15241,12 +15250,12 @@ th { font-weight: 600; }
       if (ex && $('#cfManageReg')) {
         $('#cfManageReg').onclick = () => openContractorPeopleModal(ex, () => renderSettingsView(v));
       }
-      $('#ctrForm').onsubmit = (e) => {
+      $('#ctrForm').onsubmit = async (e) => {
         e.preventDefault();
         const fd = Object.fromEntries(new FormData(e.target));
         const uname = String(fd.username || '').trim();
         const company = String(fd.company || '').trim();
-        if (!ex && (usernameTaken(uname))) {
+        if (!ex && (usernameTaken(uname) || !(await usernameFreeOnServer(uname)))) {
           return toast('Tên tài khoản tổng đã tồn tại', 1);
         }
         if (ex) {
