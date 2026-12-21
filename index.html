@@ -5200,6 +5200,13 @@ th { font-weight: 600; }
     if (!DB.chats.reads || typeof DB.chats.reads !== 'object') DB.chats.reads = {};
     if (!Array.isArray(DB.chats.groups)) DB.chats.groups = [];
     ['users', 'contractors', 'records', 'boards', 'archives', 'audit', 'packages', 'settlements', 'gencons', 'drawings'].forEach((k) => { if (!Array.isArray(DB[k])) DB[k] = []; });
+    // Ban QLDA thiếu phòng ban / chức danh / quy trình (vd: Ban do máy chủ tự tạo) → bổ sung mặc định, tránh lỗi trang Người dùng & cài đặt
+    DB.boards.forEach((b) => {
+      if (!b || typeof b !== 'object') return;
+      if (!Array.isArray(b.departments)) b.departments = clone(DEFAULT_DEPTS);
+      if (!Array.isArray(b.titles)) b.titles = clone(DEFAULT_TITLES);
+      if (!Array.isArray(b.structure) || !b.structure.length) b.structure = defaultStructureTemplate();
+    });
     // Mã tự tăng phải lớn hơn mọi mã đang có (tránh trùng mã → sửa/xóa nhầm, mất bản ghi)
     let maxId = 0;
     Object.keys(DB).forEach((k) => { if (Array.isArray(DB[k])) DB[k].forEach((x) => { const n = x && Number(x.id); if (Number.isFinite(n) && n > maxId && n < 1e12) maxId = n; }); });

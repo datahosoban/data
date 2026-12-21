@@ -823,7 +823,9 @@ function ensureAdmins(db) {
   const bump = (o) => { if (db.seq != null) { db.seq = (Number(db.seq) || 0) + 1; o._v = db.seq; o._by = 'system'; } return o; };
   if (!Array.isArray(db.boards)) db.boards = [];
   if (!db.boards.length) {
-    db.boards.push(bump({ id: nextFree('boards', 1), name: 'Ban QLDA Sài Gòn' })); // phòng ban, chức danh, quy trình: trình duyệt tự bổ sung mặc định
+    db.boards.push(bump({ id: nextFree('boards', 1), name: 'Ban QLDA Sài Gòn',
+      departments: ['Bộ phận Hành chính', 'Bộ phận Hiện trường', 'Quản lý Hiện trường', 'Bộ phận QS', 'Quản lý QS', 'Bộ phận Quản trị'],
+      titles: ['Trưởng ban QLDA', 'Quản lý Hiện trường', 'Quản lý QS', 'Kỹ sư Hiện trường', 'Chuyên viên QS', 'Nhân viên Hành chính'] })); // quy trình (structure): trình duyệt tự bổ sung mặc định
     changed = true;
   }
   if (!db.users.some((u) => lcu(u) === 'admin')) {
