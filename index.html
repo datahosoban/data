@@ -4210,6 +4210,55 @@ tr.bid-new select { width: 100%; min-width: 120px; padding: 5px 8px; font-size: 
 .form.np-form { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 7px 12px; }
 .np-form .fld { gap: 2px; font-size: 11.8px; }
 @media (min-width: 761px) { .form.np-form .tt-wide { grid-column: span 2; } }
+/* ===== Xem trước Tờ trình (trang A4 giống mẫu Word) ===== */
+.ttp-ov { position: fixed; inset: 0; z-index: 170; background: rgba(15, 23, 42, .55); backdrop-filter: blur(2px); display: flex; flex-direction: column; }
+.ttp-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 14px; background: var(--surface); border-bottom: 1px solid var(--line); box-shadow: 0 2px 10px rgba(15, 23, 42, .12); }
+.ttp-bar > b { font-size: 14px; font-weight: 600; color: var(--ink); }
+.ttp-hint { font-size: 11.6px; color: var(--muted); }
+.ttp-sp { flex: 1; }
+.ttp-x { border: 0; background: none; font-size: 24px; line-height: 1; cursor: pointer; color: var(--muted); padding: 0 4px; }
+.ttp-scroll { flex: 1; overflow: auto; padding: 22px 12px 40px; }
+.ttp-page { width: min(794px, 100%); margin: 0 auto; background: #fff; color: #000; box-shadow: 0 10px 40px rgba(0, 0, 0, .3); padding: 40px 56px 50px; font: 13pt/1.45 "Times New Roman", Times, serif; box-sizing: border-box; }
+.ttp-page p { margin: 3px 0; }
+.ttp-page .c { text-align: center; }
+.ttp-hd { width: 100%; border-collapse: collapse; }
+.ttp-hd td { vertical-align: top; text-align: center; font-size: 12pt; line-height: 1.3; padding: 0; }
+.ttp-logo { width: 74px; } .ttp-logo img { width: 66px; height: auto; }
+.ttp-org { width: 32%; } .ttp-nat i { display: block; margin-top: 4px; }
+.ttp-dash { line-height: 1; letter-spacing: -1px; }
+.ttp-so { text-align: center !important; padding-top: 4px !important; }
+.ttp-title { text-align: center; font: bold 15pt "Times New Roman", serif; margin: 16px 0 4px; }
+.ttp-kg { margin: 6px 0 8px !important; }
+.ttp-h { font-weight: bold; margin-top: 6px !important; }
+.ttp-ul { margin: 2px 0 4px; padding-left: 26px; list-style: none; }
+.ttp-ul li { position: relative; text-align: justify; margin: 2px 0; }
+.ttp-ul li::before { content: "-"; position: absolute; left: -16px; }
+.ttp-ul.it li { font-style: italic; }
+.ttp-ind { text-indent: 28px; }
+.ttp-sign { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 12pt; }
+.ttp-sign td { vertical-align: top; padding: 0; }
+.ttp-nn { width: 34%; font-size: 11pt; }
+.ttp-sg { display: flex; justify-content: space-around; margin-top: 6px; }
+.ttp-sg > div { display: flex; flex-direction: column; align-items: center; gap: 62px; }
+.ttp-y { margin-top: 20px !important; }
+.ttp-dots { border-bottom: 1.5px dotted #000; height: 18px; }
+.ttp-v { background: #e0f2fe; border-radius: 3px; padding: 0 2px; outline: none; cursor: text; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.ttp-v:hover { background: #bae6fd; }
+.ttp-v:focus { background: #fff; box-shadow: 0 0 0 2px #0ea5e9; }
+.ttp-v.miss { background: #fef3c7; color: #92400e; }
+.ttp-v.ed { background: #dcfce7; }
+@media (max-width: 640px) {
+  .ttp-page { padding: 18px 14px 26px; font-size: 11pt; }
+  .ttp-hd td, .ttp-sign { font-size: 9.5pt; }
+  .ttp-logo { width: 44px; } .ttp-logo img { width: 40px; }
+  .ttp-hint, .ttp-sp, .ttp-lbl { display: none; }
+  .ttp-bar { flex-wrap: nowrap; padding: 7px 8px; gap: 6px; }
+  .ttp-bar > b { font-size: 13px; flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ttp-bar .btn { flex: 0 0 auto; padding: 0 9px; }
+  .ttp-ul li { text-align: left; }
+  .ttp-sg > div { gap: 36px; }
+}
+@media print { .ttp-bar { display: none; } }
 .np-form .np-sec { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-top: 6px; padding: 7px 2px 2px; border-top: 1px dashed var(--line); }
 .np-form .np-sec b { font-size: 12.6px; font-weight: 600; color: var(--brand-d); }
 .np-form .np-sec span { font-size: 11.2px; color: var(--muted); }
@@ -12078,8 +12127,8 @@ th { font-weight: 600; }
       return { name, data };
     }), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
   }
-  function ttExportWord(s, cur) {
-    const { v } = ttAutoData(s, cur);
+  function ttExportWord(s, cur, override) {
+    const v = Object.assign({}, ttAutoData(s, cur).v, override || {});
     let blob;
     try { blob = ttBuildDocx(v); } catch (e) { return toast('Không tạo được Tờ trình: ' + e.message, 1); }
     const nm = 'To trinh ' + fileSafe([v.loai_hs, v.hop_dong || v.noi_dung].filter(Boolean).join(' ')).slice(0, 80) + '.docx';
@@ -12090,6 +12139,88 @@ th { font-weight: 600; }
     toast(miss.length ? `Đã xuất Tờ trình · còn trống: ${miss.join(', ')}` : 'Đã xuất Tờ trình Word', miss.length ? 1 : 0);
     addAudit('Thanh quyết toán', 'Xuất Tờ trình', `${v.hop_dong ? v.hop_dong + ' – ' : ''}${v.noi_dung}`, null, Number(s.board_id));
     saveDB();
+  }
+
+  // Xem trước Tờ trình: dựng lại trang A4 giống mẫu Word, các ô số liệu bấm vào sửa trực tiếp
+  function ttPreview(s, cur) {
+    if ($('.ttp-ov')) return;
+    const v = ttAutoData(s, cur).v;
+    let logo = '';
+    try { const t = JSON.parse(($('#ttTplDocx') || {}).textContent || '{}'); const k = Object.keys(t).find(n => /^word\/media\/.+\.(jpe?g|png)$/i.test(n)); if (k) logo = `data:image/${/png$/i.test(k) ? 'png' : 'jpeg'};base64,${t[k]}`; } catch (e) { /* bỏ qua */ }
+    const F = (k) => `<span class="ttp-v ${String(v[k] || '').trim() ? '' : 'miss'}" data-k="${k}" contenteditable="true" spellcheck="false" title="${esc(TT_LABEL[k] || k)} · bấm để sửa">${esc(String(v[k] || '').trim() || '……………')}</span>`;
+    const ov = document.createElement('div');
+    ov.className = 'ttp-ov';
+    ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Xem trước Tờ trình');
+    ov.innerHTML = `
+      <div class="ttp-bar">
+        <b>📄 Xem trước Tờ trình</b>
+        <span class="ttp-hint">Ô tô màu là số liệu tự lấy · bấm vào để sửa trước khi tải</span>
+        <span class="ttp-sp"></span>
+        <button type="button" class="btn sm" data-ttp-reset title="Bỏ các chỉnh sửa, lấy lại số liệu tự động">↻<span class="ttp-lbl"> Lấy lại</span></button>
+        <button type="button" class="btn sm primary" data-ttp-dl>⬇ Tải file Word</button>
+        <button type="button" class="ttp-x" data-ttp-x aria-label="Đóng">×</button>
+      </div>
+      <div class="ttp-scroll"><div class="ttp-page">
+        <table class="ttp-hd"><tr>
+          <td class="ttp-logo">${logo ? `<img src="${logo}" alt="">` : ''}</td>
+          <td class="ttp-org"><b>KHỐI XÂY DỰNG<br>VÙNG MIỀN TRUNG</b><div>BAN QLDA NHA TRANG</div><div class="ttp-dash">-----------------</div></td>
+          <td class="ttp-nat"><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b><div>Độc lập - Tự do - Hạnh phúc</div><div class="ttp-dash">------------------------------</div><i>Nha Trang, ngày .... tháng .... năm 2026</i></td>
+        </tr><tr><td colspan="2" class="ttp-so">Số: ......./2026/TTr-PMU/SUNPMC</td><td></td></tr></table>
+        <h1 class="ttp-title">TỜ TRÌNH</h1>
+        <p class="c">Về việc: ${F('noi_dung')}</p>
+        <p class="c">Dự án: ${F('du_an')}</p>
+        <p class="c ttp-kg"><i>Kính gửi:</i> <b>Tổng Giám Đốc Khối Xây Dựng Vùng Miền Trung</b></p>
+        <p class="ttp-h">1. <u>Căn cứ:</u></p>
+        <ul class="ttp-ul it">
+          <li>Căn cứ quyết định số 99/2012/QĐ-HĐQT/SGR về ban hành quy chế tổ chức &amp; Hoạt động của Sun Group ngày 31 tháng 3 năm 2012 của Hội đồng quản trị SunGroup;</li>
+          <li>Căn cứ hợp đồng kinh tế số ${F('hop_dong')} ký ngày ${F('ngay_ky')} và điều khoản thanh toán của hợp đồng;</li>
+          <li>Căn cứ chức năng nhiệm vụ được giao của Ban QLDA Nha Trang;</li>
+        </ul>
+        <p class="ttp-h">2. <u>Nội dung</u> :</p>
+        <ul class="ttp-ul">
+          <li><b>Nội dung phê duyệt:</b> ${F('loai_hs')} - Gói thầu: ${F('muc_dich')} – Dự án: ${F('du_an')}</li>
+          <li><b>Hợp đồng số</b>: ${F('hop_dong')} ký ngày ${F('ngay_ky')} giữa ${F('tong_thau')} và ${F('nha_thau')}</li>
+          <li><b>Giá trị Hợp đồng + PLHĐ:</b> ${F('gthd_pl')} VNĐ</li>
+          <li><b>Giá trị thực hiện lũy kế đến cuối kỳ này:</b> ${F('gtthlk')} VNĐ</li>
+          <li><b>Giá trị thực hiện đợt này:</b> ${F('gtthkn')} VNĐ</li>
+          <li><b>Giá trị đề nghị phê duyệt thanh toán đợt này:</b> ${F('gt_tt')} VNĐ</li>
+          <li><b>Giá trị phạt và khấu trừ khác:</b> ${F('gt_phat')} VNĐ</li>
+          <li><b>Đề xuất khác (nếu có):</b> ${F('de_xuat')}</li>
+        </ul>
+        <p class="ttp-h">3. <u>Kết luận -kiến nghị:</u></p>
+        <p class="ttp-ind">Ban QL dự án Nha Trang kính trình Ban Điều Hành Tập Đoàn xem xét phê duyệt</p>
+        <p>Trân trọng cảm ơn!</p>
+        <table class="ttp-sign"><tr>
+          <td class="ttp-nn"><b><i><u>Nơi nhận</u></i></b>:<div><i>- Như trên;</i></div><div><i>- Lưu VP PMU/BĐH;</i></div><div><i>- Lưu VP KXD….</i></div></td>
+          <td colspan="2" class="c"><b>BAN QUẢN LÝ DỰ ÁN NHA TRANG</b>
+            <div class="ttp-sg"><div><b>NGƯỜI LẬP</b><span>Đoàn Phúc Khánh</span></div><div><b>TRƯỞNG BQLDA</b><span>Trần Thanh Cường</span></div></div></td>
+        </tr></table>
+        <p class="ttp-y"><b>* Ý kiến của Lãnh đạo Khối Xây Dựng Vùng Miền Trung</b></p>
+        <div class="ttp-dots"></div><div class="ttp-dots"></div>
+      </div></div>`;
+    document.body.appendChild(ov);
+    const close = () => { ov.remove(); document.removeEventListener('keydown', onKey, true); };
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); } };
+    document.addEventListener('keydown', onKey, true);
+    let downBg = false;
+    ov.addEventListener('pointerdown', (e) => { downBg = e.target === ov || e.target.classList.contains('ttp-scroll'); });
+    ov.addEventListener('click', (e) => {
+      const bg = downBg && (e.target === ov || e.target.classList.contains('ttp-scroll')); downBg = false;
+      if (bg || e.target.closest('[data-ttp-x]')) close();
+    });
+    // Cùng một số liệu xuất hiện nhiều chỗ (Dự án, Số HĐ, Ngày ký): sửa 1 chỗ cập nhật mọi chỗ
+    $$('.ttp-v', ov).forEach(el => {
+      const selAll = () => { if (!el.classList.contains('miss')) return; const r = document.createRange(); r.selectNodeContents(el); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); };
+      el.addEventListener('focus', selAll);
+      el.addEventListener('mouseup', selAll);
+      el.addEventListener('blur', () => { const t = el.textContent.replace(/^…+$/, '').trim(); el.classList.toggle('miss', !t); if (!t) el.textContent = '……………'; $$(`.ttp-v[data-k="${el.dataset.k}"]`, ov).forEach(x => { if (x !== el) { x.textContent = el.textContent; x.classList.toggle('miss', !t); } }); });
+      el.addEventListener('input', () => { el.classList.remove('miss'); el.classList.add('ed'); $$(`.ttp-v[data-k="${el.dataset.k}"]`, ov).forEach(x => { if (x !== el) { x.textContent = el.textContent; x.classList.add('ed'); } }); });
+      el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } });
+    });
+    const vals = () => { const o = {}; $$('.ttp-v', ov).forEach(el => { if (!(el.dataset.k in o)) o[el.dataset.k] = el.classList.contains('miss') ? '' : el.textContent.trim(); }); return o; };
+    $('[data-ttp-dl]', ov).onclick = () => ttExportWord(s, cur, vals());
+    $('[data-ttp-reset]', ov).onclick = () => { close(); ttPreview(s, cur); };
+    setTimeout(() => { const b = $('[data-ttp-dl]', ov); if (b) b.focus(); }, 30);
   }
   function openSettleEditModal(s, after, opts) {
     const ro = !!(opts && opts.ro);
@@ -12135,7 +12266,7 @@ th { font-weight: 600; }
         <div class="form-acts">
           ${!isNew && !ro ? '<button type="button" class="btn danger" id="seDel" title="Xóa hồ sơ Thanh quyết toán này">Xóa</button><span class="bs-gap"></span>' : ''}
           ${!isNew ? `<button type="button" class="btn bs-ttr" id="seCl" title="Check list hồ sơ theo loại hợp đồng – Báo cáo thẩm định (BCTĐ)">☑ Check list${s.checklist ? ` <span class="pill ok bs-ttr-st">${esc((s.checklist.type || '').replace(/^\d+\.\s*/, ''))}</span>` : ''}</button>` : ''}
-          <button type="button" class="btn bs-ttr" id="seTtr" title="Xuất Tờ trình ra file Word theo đúng mẫu, tự điền số liệu khớp với hồ sơ">📄 Xuất Tờ trình</button>
+          <button type="button" class="btn bs-ttr" id="seTtr" title="Xem trước Tờ trình (tự điền số liệu khớp với hồ sơ) rồi tải file Word theo đúng mẫu">📄 Tờ trình</button>
           <button type="button" class="btn" id="seCancel">${ro ? 'Đóng' : 'Hủy'}</button>
           ${ro ? '' : `<button type="submit" class="btn primary">${isNew ? 'Thêm hồ sơ' : 'Lưu thay đổi'}</button>`}
         </div>
@@ -12154,7 +12285,7 @@ th { font-weight: 600; }
       if (f.package_name) f.package_name.placeholder = a.muc_dich ? 'Tự lấy: ' + a.muc_dich : 'Tên gói thầu';
     };
     const sync = () => { $('#seRemain').value = fmtMoney(setRemain(f.contract_val.value, f.paid_prev.value, f.paid_curr.value)); syncTt(); };
-    $('#seTtr').onclick = () => ttExportWord(s, curVals());
+    $('#seTtr').onclick = () => ttPreview(s, curVals());
     const setMoney = (k, v) => { f[k].value = v ? fmtMoney(v) : ''; };
     const fillIfEmpty = (k, v) => { if (v && !String(f[k].value || '').trim()) f[k].value = v; };
     // Hộp "Số liệu liên kết" theo Số hợp đồng đang nhập
