@@ -1393,6 +1393,14 @@ table.ho-tbl tfoot td {
   cursor: pointer;
 }
 .ed-hint button:hover { background: #fef3c7; }
+/* Ghi chú chỉnh sửa: chỉ hiện nhãn gọn, bấm vào mới hiện chi tiết */
+.ed-hint { display: block; padding: 0; background: none; border: 0; }
+.ed-hint .ed-tg { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; border: 1px solid #fde68a; background: var(--warn-l); color: #92400e; font-size: 10.8px; font-weight: 500; line-height: 16px; }
+.ed-hint .ed-tg:hover { background: #fef3c7; }
+.ed-hint .ed-car { font-style: normal; font-size: 9px; transition: transform .15s; }
+.ed-hint.open .ed-car { transform: rotate(180deg); }
+.ed-hint .ed-det { margin-top: 3px; padding: 3px 7px; border-radius: 6px; background: var(--warn-l); border: 1px solid #fde68a; color: #92400e; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.ed-hint .ed-det[hidden] { display: none; }
 .act-panel {
   border: 1.5px solid #b4e4de;
   background: var(--brand-l);
@@ -2153,7 +2161,7 @@ body.dark .reg-code { color: #5eead4; border-color: #0f766e; }
 body.dark .reg-form-note { color: #99f6e4; border-color: #0f766e; }
 body.dark .reg-badge-cur { color: #86efac; border-color: #166534; }
 body.dark .cell-edited { background: rgba(146, 64, 14, .28) !important; }
-body.dark .ed-mini, body.dark .ed-hint { color: #fde68a; border-color: #854d0e; background: #2b210b; }
+body.dark .ed-mini, body.dark .ed-hint .ed-tg, body.dark .ed-hint .ed-det { color: #fde68a; border-color: #854d0e; background: #2b210b; }
 body.dark .tree-wrap { --t-line: #2a9d9a; --t-post: #8b5cf6; }
 body.dark .tree-branch-grp.site-grp { border-color: #4f46e5; background: rgba(30, 27, 75, .36); }
 body.dark .tree-branch-grp.qs-grp { border-color: #0f766e; background: rgba(15, 42, 41, .42); }
@@ -3627,6 +3635,7 @@ body.dark .modal-body:has(.rec-layout) { background: rgba(15, 23, 42, .55); }
 .rec-layout .act-panel, .rec-layout .admin-panel { border: 1px solid var(--line); border-radius: 12px; padding: 9px 11px; margin-top: 2px; }
 .rec-layout .act-panel { background: rgba(236, 248, 247, .8); }
 .rec-layout .admin-panel { background: rgba(254, 242, 242, .75); }
+#recRoundSel.round-qt { font-weight: 600; letter-spacing: .04em; color: var(--brand-d); background: var(--brand-l); cursor: default; }
 /* Bảng rộng đủ chỗ: lưới 12 cột, nhiều ô trên một hàng */
 @container recl (min-width: 560px) {
   .rec-layout #recForm { grid-template-columns: repeat(12, minmax(0, 1fr)); }
@@ -3641,6 +3650,16 @@ body.dark .modal-body:has(.rec-layout) { background: rgba(15, 23, 42, .55); }
 /* Lịch sử: cao vừa phải, cuộn bên trong */
 .rec-layout .hist-full-wrap { margin-top: 0; border-top: 1px solid var(--line); padding-top: 11px; }
 .rec-layout .rz-hist-tbl { max-height: 240px; }
+/* Lịch sử: dòng ứng với bước hiện tại sáng lên, các dòng cùng khâu hiện nhạt */
+.rz-hist-tbl tr.hs-zone td { background: color-mix(in srgb, var(--brand-l) 55%, transparent); }
+.rz-hist-tbl tr.hs-now td { background: var(--brand-l); color: var(--ink); }
+.rz-hist-tbl tr.hs-now td:first-child { box-shadow: inset 3px 0 0 var(--brand); }
+.rz-hist-tbl tr.hs-now td b { color: var(--brand-d); }
+.rz-hist-tbl tr.hs-now .pill { background: var(--brand); color: #fff; border-color: var(--brand); }
+.rz-hist-tbl tr.hs-now { animation: hsGlow 1.6s ease-out 1; }
+.hs-now-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--brand); color: #fff; font-size: 10px; font-weight: 600; line-height: 16px; vertical-align: 1px; white-space: nowrap; }
+@keyframes hsGlow { 0% { filter: brightness(1.12); } 100% { filter: none; } }
+@media (prefers-reduced-motion: reduce) { .rz-hist-tbl tr.hs-now { animation: none; } }
 .rec-layout .rz-hist-tbl td:first-child { white-space: normal !important; width: 78px; }
 .rec-layout .rz-hist-tbl table.data th, .rec-layout .rz-hist-tbl table.data td { padding: 5px 8px; font-size: 11.8px; }
 @container recl (min-width: 900px) { .rec-layout .rec-side .rz-hist-tbl { max-height: 300px; } }
@@ -6825,7 +6844,7 @@ th { font-weight: 600; }
       r.contract_name = String(r.contract_name || '').trim();
       r.bb_code = String(r.bb_code || '').trim();
       r.category = fitCatToDocType(r.category, r.doc_type);
-      r.pay_round = r.doc_type === PAY_DOC_TYPE && parseInt(r.pay_round, 10) > 0 ? parseInt(r.pay_round, 10) : '';
+      r.pay_round = r.doc_type === PAY_DOC_TYPE ? normPayRound(r.pay_round, r.category) : '';
       if (!Array.isArray(r.history)) r.history = [];
       if (!r.edits || typeof r.edits !== 'object') r.edits = {};
       if (r.qsPost && !Array.isArray(r.qsPost.logs)) r.qsPost.logs = [];
@@ -7283,8 +7302,8 @@ th { font-weight: 600; }
   }
 
   // ---- Kho lưu trữ: tài liệu gốc theo Nhà thầu → Hợp đồng → Phân loại ----
-  const ARC_CATS = ['Hợp đồng', 'Phụ lục', 'Phụ lục phát sinh', 'Thanh Quyết toán', 'BB hiện trường', 'BB trắc đạc', 'Bản vẽ', 'Quyết định Phạt', 'Khác'];
-  const ARC_CAT_PILL = { 'Hợp đồng': 'info', 'Phụ lục': 'purple', 'Phụ lục phát sinh': 'purple', 'Thanh Quyết toán': 'teal', 'BB hiện trường': 'warn', 'BB trắc đạc': 'purple', 'Bản vẽ': 'ok', 'Quyết định Phạt': 'crit', 'Khác': 'neutral' };
+  const ARC_CATS = ['Hợp đồng', 'Phụ lục', 'Phụ lục phát sinh', 'Thanh toán', 'Quyết toán', 'BB hiện trường', 'BB trắc đạc', 'Bản vẽ', 'Quyết định Phạt', 'Khác'];
+  const ARC_CAT_PILL = { 'Hợp đồng': 'info', 'Phụ lục': 'purple', 'Phụ lục phát sinh': 'purple', 'Thanh toán': 'teal', 'Quyết toán': 'teal', 'BB hiện trường': 'warn', 'BB trắc đạc': 'purple', 'Bản vẽ': 'ok', 'Quyết định Phạt': 'crit', 'Khác': 'neutral' };
   const NO_CONTRACT = '(Chưa ghi số Hợp đồng)';
   const emptyArcFilters = () => ({ q: '', cat: '' });
   function normArcCat(val) {
@@ -7295,7 +7314,10 @@ th { font-weight: 600; }
     if (hit) return hit;
     if (n.includes('phu luc') && n.includes('phat sinh')) return 'Phụ lục phát sinh';
     if (n.includes('phu luc')) return 'Phụ lục';
-    if (n.includes('thanh toan') || n.includes('quyet toan')) return 'Thanh Quyết toán';
+    // Bản cũ gộp "Thanh Quyết toán" → nay tách: Quyết toán / Thanh toán
+    if (n === 'thanh quyet toan') return 'Thanh toán';
+    if (n.includes('quyet toan')) return 'Quyết toán';
+    if (n.includes('thanh toan')) return 'Thanh toán';
     if (n.includes('trac dac')) return 'BB trắc đạc';
     if (n.includes('hien truong') || n.includes('nghiem thu') || n.includes('bien ban')) return 'BB hiện trường';
     if (n.includes('ban ve')) return 'Bản vẽ';
@@ -7304,17 +7326,24 @@ th { font-weight: 600; }
     return 'Khác';
   }
   // Loại Hồ sơ giao nhận → nhóm lưu kho gợi ý (Hành chính vẫn có thể phân loại lại)
-  const docTypeToArcCat = (dt) => ({ 'HS Thanh toán': 'Thanh Quyết toán', 'HS Hiện trường': 'BB hiện trường', 'HS Trắc đạc': 'BB trắc đạc' }[normalizeDocType(dt)] || 'Khác');
+  const docTypeToArcCat = (dt) => ({ 'HS Thanh toán': 'Thanh toán', 'HS Hiện trường': 'BB hiện trường', 'HS Trắc đạc': 'BB trắc đạc' }[normalizeDocType(dt)] || 'Khác');
   // Phân loại tài liệu Nhà thầu chọn khi nộp Hồ sơ (chưa có thì gợi ý theo Loại Hồ sơ)
   // Phân loại tài liệu được chọn theo từng Loại Hồ sơ
   const DOC_TYPE_CATS = {
     'HS Hiện trường': ['BB hiện trường', 'Bản vẽ'],
     'HS Trắc đạc': ['BB trắc đạc', 'Bản vẽ'],
-    'HS Thanh toán': ['Thanh Quyết toán', 'Phụ lục phát sinh'],
+    'HS Thanh toán': ['Thanh toán', 'Quyết toán', 'Phụ lục phát sinh'],
     'HS khác': ['Hợp đồng', 'Phụ lục', 'Khác']
   };
   const catsForDocType = (dt) => DOC_TYPE_CATS[normalizeDocType(dt)] || ARC_CATS;
   const fitCatToDocType = (cat, dt) => { const list = catsForDocType(dt); const c = normArcCat(cat); return list.includes(c) ? c : list[0]; };
+  // Nhóm Thanh toán + Quyết toán (dùng khi cộng tổng giá trị)
+  const TQT_CATS = ['Thanh toán', 'Quyết toán'];
+  const isTqtCat = (c) => TQT_CATS.includes(normArcCat(c));
+  // Quyết toán: ô Đợt tự điền "QT"
+  const QT_ROUND = 'QT';
+  const isQtCat = (c) => normArcCat(c) === 'Quyết toán';
+  const normPayRound = (v, cat) => isQtCat(cat) ? QT_ROUND : (parseInt(v, 10) > 0 ? parseInt(v, 10) : '');
   const recArcCat = (r) => (r && r.category ? normArcCat(r.category) : docTypeToArcCat(r && r.doc_type));
   const arcCatPill = (c) => `<span class="pill ${ARC_CAT_PILL[c] || 'neutral'}">${esc(c)}</span>`;
   // Bộ phận Hành chính và Admin chính được thêm / sửa / phân loại / gỡ tài liệu lưu kho; nội bộ khác chỉ xem
@@ -11905,7 +11934,7 @@ th { font-weight: 600; }
       }
       fillIfEmpty('contractor_name', r.contractor);
       fillIfEmpty('project_name', r.contract_name);
-      fillIfEmpty('content', `Thanh toán${r.pay_round ? ' đợt ' + r.pay_round : ''}${r.contract_name ? ' – ' + r.contract_name : ''}`);
+      fillIfEmpty('content', `${r.pay_round === QT_ROUND ? 'Quyết toán' : 'Thanh toán' + (r.pay_round ? ' đợt ' + r.pay_round : '')}${r.contract_name ? ' – ' + r.contract_name : ''}`);
       fillIfEmpty('pic', r.pic || r.holder || '');
       if (!parseNum(f.paid_curr.value) && r.amount) setMoney('paid_curr', r.amount);
       drawLink(true);
@@ -12730,7 +12759,7 @@ th { font-weight: 600; }
     const cts = new Set(ctr.map(d => norm(d.contract || '')).filter(Boolean));
     const sumAmt = (arr) => arr.reduce((t, d) => t + parseNum(d.amount), 0);
     const hdVal = sumAmt(ctr.filter(d => ['Hợp đồng', 'Phụ lục', 'Phụ lục phát sinh'].includes(normArcCat(d.category))));
-    const tqtVal = sumAmt(ctr.filter(d => normArcCat(d.category) === 'Thanh Quyết toán'));
+    const tqtVal = sumAmt(ctr.filter(d => isTqtCat(d.category)));
     const pct = (n) => all.length ? Math.round(n / all.length * 100) + '%' : '0%';
     const cats = ARC_CATS.map(c => { const arr = all.filter(d => normArcCat(d.category) === c); return { c, n: arr.length, amt: sumAmt(arr) }; }).filter(x => x.n);
     const maxN = Math.max(1, ...cats.map(x => x.n));
@@ -13605,8 +13634,11 @@ th { font-weight: 600; }
         const ed = !isNew && rec.edits && rec.edits[key];
         const edHtml = ed ? `
           <div class="ed-hint">
-            <span>Đã sửa từ <b>${esc(key === 'amount' ? fmtMoney(ed.old) : ed.old)}</b> (${esc(anonActor(ed.by))} · ${esc(ed.time)})</span>
-            ${editable ? `<button type="button" data-rev="${key}">Hoàn nguyên</button>` : ''}
+            <button type="button" class="ed-tg" data-edtg aria-expanded="false" title="Bấm để xem chi tiết chỉnh sửa"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Đã chỉnh sửa<i class="ed-car" aria-hidden="true">▾</i></button>
+            <div class="ed-det" hidden>
+              <span>Đã sửa từ <b>${esc(key === 'amount' ? fmtMoney(ed.old) : ed.old)}</b> (${esc(anonActor(ed.by))} · ${esc(ed.time)})</span>
+              ${editable ? `<button type="button" data-rev="${key}">Hoàn nguyên</button>` : ''}
+            </div>
           </div>` : '';
         return `<label class="fld ${full ? 'full' : ''}" data-k="${key}" ${attrs}><span>${labelHtml}</span>${inputHtml}${edHtml}</label>`;
       };
@@ -13733,7 +13765,8 @@ th { font-weight: 600; }
       const curCat = fitCatToDocType(recArcCat(draft), curDocType);
 
       const postHtml = buildQsPostTrackPanel();
-      const arcHtml = buildTqtPanel() + buildArchivePanel();
+      const tqtHtml = buildTqtPanel();
+      const arcHtml = buildArchivePanel();
       const histHtml = isNew ? '' : `
           <section class="ho-zone rz rz-hist hist-full-wrap">
             <div class="hz-head">
@@ -13744,10 +13777,10 @@ th { font-weight: 600; }
               <table class="data">
                 <thead><tr><th>Thời gian</th><th>Khâu</th><th>Bước</th><th>Người thực hiện</th><th>Nội dung</th></tr></thead>
                 <tbody>
-                  ${(rec.history || []).slice().reverse().map(h => `<tr>
+                  ${(rec.history || []).slice().reverse().map((h, hi) => `<tr class="${hi === 0 ? 'hs-now' : (Number(h.zone || 1) === nowZ ? 'hs-zone' : '')}">
                     <td class="small" style="white-space:nowrap">${esc(h.time)}</td>
                     <td class="c"><span class="pill neutral">${esc(h.zone || 1)}</span></td>
-                    <td><b>${esc(h.step)}</b></td>
+                    <td><b>${esc(h.step)}</b>${hi === 0 ? '<span class="hs-now-tag">Hiện tại</span>' : ''}</td>
                     <td>${esc(anonActor(h.actor))}</td>
                     <td>${esc(h.text)}</td>
                   </tr>`).join('') || '<tr><td colspan="5" class="muted c">Chưa có lịch sử</td></tr>'}
@@ -13787,7 +13820,7 @@ th { font-weight: 600; }
           })()}
           ${buildField('contractor', recScope(draft) === 'internal' ? 'Nhà thầu / Đơn vị liên quan' : 'Nhà thầu <span class="req">*</span>', `<input name="contractor" ${recScope(draft) === 'internal' ? '' : 'required'} autocomplete="off" value="${esc(draft.contractor || '')}" ${!editable ? 'disabled' : (isCtr && !isAdm ? 'readonly' : '')} placeholder="${recScope(draft) === 'internal' ? 'Không bắt buộc với Hồ sơ Nội bộ' : 'Nhập tên đơn vị Nhà thầu'}">`)}
           ${buildField('contract', recScope(draft) === 'internal' ? 'Số Hợp đồng' : 'Số Hợp đồng <span class="req">*</span>', `<input name="contract" id="recHdIn" list="recHdList" ${recScope(draft) === 'internal' ? '' : 'required'} autocomplete="off" value="${esc(draft.contract || '')}" ${editable ? '' : 'disabled'} placeholder="Chọn Hợp đồng đã có hoặc nhập mới"><datalist id="recHdList"></datalist><div id="recHdHint" class="small muted" style="margin-top:3px"></div>`, false, `id="hdFld" data-w="${curDocType === PAY_DOC_TYPE ? 'l' : 'f'}"`)}
-          ${buildField('pay_round', 'Đợt <span class="req">*</span>', `<input name="pay_round" id="recRoundSel" type="number" min="1" step="1" inputmode="numeric" autocomplete="off" value="${esc(draft.pay_round || '')}" ${editable ? '' : 'disabled'}>`, false, `id="roundFld" data-w="s" ${curDocType === PAY_DOC_TYPE ? '' : 'style="display:none"'}`)}
+          ${buildField('pay_round', 'Đợt <span class="req">*</span>', (isQtCat(curCat) ? `<input name="pay_round" id="recRoundSel" type="text" class="round-qt" readonly autocomplete="off" value="${QT_ROUND}" title="Quyết toán: Đợt tự điền QT" ${editable ? '' : 'disabled'}>` : `<input name="pay_round" id="recRoundSel" type="number" min="1" step="1" inputmode="numeric" autocomplete="off" value="${esc(draft.pay_round === QT_ROUND ? '' : (draft.pay_round || ''))}" placeholder="Nhập số đợt" ${editable ? '' : 'disabled'}>`), false, `id="roundFld" data-w="s" ${curDocType === PAY_DOC_TYPE ? '' : 'style="display:none"'}`)}
           ${buildField('contract_name', recScope(draft) === 'internal' ? 'Tên Hợp đồng / Nội dung' : 'Tên Hợp đồng <span class="req">*</span>', `<input name="contract_name" id="recHdNameIn" ${recScope(draft) === 'internal' ? '' : 'required'} autocomplete="off" value="${esc(draft.contract_name || '')}" ${editable ? '' : 'disabled'} placeholder="${recScope(draft) === 'internal' ? 'VD: Tờ trình nội bộ về…' : 'VD: Hợp đồng thi công gói thầu XL-01'}">`)}
           ${buildField('amount', 'Giá trị đề nghị (VNĐ)', `<input name="amount" id="amtIn" inputmode="numeric" value="${amtInit ? fmtMoney(amtInit) : ''}" ${editable ? '' : 'disabled'} placeholder="VD: 8.500.000.000"><div id="amtWordsLive" class="vnd-words-live">Bằng chữ: ${esc(numToWords(amtInit))}</div>`, false, `id="amtFld" ${amtVisible(curDocType) ? '' : 'style="display:none"'}`)}
           ${buildField('file_name', 'File đính kèm', `<div style="display:flex;gap:6px"><input name="file_name" id="fileNameIn" style="flex:1" value="${esc(draft.file_name || '')}" ${editable ? '' : 'disabled'} placeholder="Tên file PDF / Excel…">${editable ? '<button type="button" class="btn sm" id="btnPickFile">Chọn file</button><input type="file" id="hiddenFileIn" class="hidden">' : ''}</div>`)}
@@ -13805,7 +13838,7 @@ th { font-weight: 600; }
         </form>
         </section>
         </div>
-        ${hasSide ? `<div class="rec-side">${arcHtml}${histHtml}</div>` : ''}
+        ${hasSide ? `<div class="rec-side">${arcHtml}${histHtml}${tqtHtml}</div>` : ''}
         </div>
         </div>`,
         { wide: !isNew, subHtml: !isNew && (rec.contract || rec.contract_name) ? `${rec.contract ? `<b>${esc(rec.contract)}</b>` : ''}${rec.contract && rec.contract_name ? '<span class="ms-dot"> · </span>' : ''}${rec.contract_name ? `<i>${esc(rec.contract_name)}</i>` : ''}` : '' }
@@ -13817,7 +13850,15 @@ th { font-weight: 600; }
         if (!hist || !info || getComputedStyle(side.parentElement).display !== 'grid') return;
         const others = [...side.children].filter(x => x !== hist);
         if (!others.length) return;
-        if (others[others.length - 1].getBoundingClientRect().bottom > info.getBoundingClientRect().bottom - 170) main.appendChild(hist);
+        // Tổng chiều cao các khối khác ở cột phải (Lưu kho, Thanh quyết toán) + chỗ tối thiểu cho Lịch sử
+        const gap = parseFloat(getComputedStyle(side).rowGap) || 0;
+        const othersH = others.reduce((t, x) => t + x.getBoundingClientRect().height + gap, 0);
+        if (othersH > info.getBoundingClientRect().height - 170) {
+          // Cột phải đã dài: đưa Lịch sử (và Thanh quyết toán ngay dưới nó) sang dưới Thông tin Hồ sơ
+          const tqt = $('.rz-tqt', side);
+          main.appendChild(hist);
+          if (tqt) main.appendChild(tqt);
+        }
       })();
 
       // Gắn sự kiện cho các ô tiến trình 5 khâu
@@ -13877,7 +13918,7 @@ th { font-weight: 600; }
       function autoRound() {
         const rs = $('#recRoundSel');
         const dts = $('#recForm select[name="doc_type"]');
-        if (!rs || rs.disabled || rs.dataset.touched || !dts || dts.value !== PAY_DOC_TYPE) return;
+        if (!rs || rs.disabled || rs.readOnly || rs.dataset.touched || !dts || dts.value !== PAY_DOC_TYPE) return;
         // Hồ sơ đã có: không tự đoán Đợt, để người dùng tự chọn
         if (!isNew) return;
         rs.value = String(nextPayRound($('#recHdIn') ? $('#recHdIn').value : draft.contract, rec.id));
@@ -13928,6 +13969,7 @@ th { font-weight: 600; }
         const roundFld = $('#roundFld');
         if (roundFld) roundFld.style.display = dtSel.value === PAY_DOC_TYPE ? '' : 'none';
         autoRound();
+        if (typeof syncRoundToCat === 'function') syncRoundToCat();
         const fld = $('#amtFld');
         if (fld) fld.style.display = amtVisible(dtSel.value) ? '' : 'none';
         const bbFld = $('#bbFld');
@@ -13942,7 +13984,25 @@ th { font-weight: 600; }
           draft.doc_no = dnIn.value;
         }
       };
-      if (catSel) catSel.onchange = () => { draft.category = catSel.value; };
+      // Quyết toán → Đợt tự điền "QT" (khoá); Thanh toán → nhập số đợt
+      const syncRoundToCat = () => {
+        const rs = $('#recRoundSel');
+        if (!rs || rs.disabled) return;
+        const dts = $('#recForm select[name="doc_type"]');
+        const qt = !!catSel && isQtCat(catSel.value) && (!dts || dts.value === PAY_DOC_TYPE);
+        if (qt) {
+          if (rs.value !== QT_ROUND) rs.dataset.prevNum = rs.value;
+          rs.type = 'text'; rs.readOnly = true; rs.classList.add('round-qt'); rs.removeAttribute('placeholder');
+          rs.title = 'Quyết toán: Đợt tự điền QT'; rs.value = QT_ROUND;
+        } else if (rs.readOnly) {
+          rs.readOnly = false; rs.classList.remove('round-qt'); rs.type = 'number'; rs.title = '';
+          rs.placeholder = 'Nhập số đợt';
+          rs.value = rs.dataset.prevNum || '';
+          if (!rs.value) { delete rs.dataset.touched; autoRound(); }
+        }
+        draft.pay_round = rs.value;
+      };
+      if (catSel) catSel.onchange = () => { draft.category = catSel.value; syncRoundToCat(); };
       const roundSel = $('#recRoundSel');
       if (roundSel) roundSel.addEventListener('input', () => { roundSel.dataset.touched = '1'; draft.pay_round = roundSel.value; });
 
@@ -13971,6 +14031,13 @@ th { font-weight: 600; }
       }
 
       // Hoàn nguyên trường đã chỉnh sửa
+      $$('[data-edtg]').forEach(btn => btn.onclick = (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const det = btn.nextElementSibling; if (!det) return;
+        det.hidden = !det.hidden;
+        btn.setAttribute('aria-expanded', String(!det.hidden));
+        btn.closest('.ed-hint').classList.toggle('open', !det.hidden);
+      });
       $$('[data-rev]').forEach(btn => btn.onclick = () => {
         const k = btn.dataset.rev;
         if (!rec.edits || !rec.edits[k]) return;
@@ -14158,7 +14225,8 @@ th { font-weight: 600; }
         }
         const docTypeVal = normalizeDocType(fd.doc_type || rec.doc_type);
         if (!isInt && !String(fd.contract || '').trim()) { toast('Vui lòng nhập Số Hợp đồng', 1); $('#recHdIn') && $('#recHdIn').focus(); return null; }
-        if (docTypeVal === PAY_DOC_TYPE && !(parseInt(fd.pay_round, 10) > 0)) { toast('Vui lòng nhập Đợt (số nguyên từ 1 trở lên) cho HS Thanh toán', 1); $('#recRoundSel') && $('#recRoundSel').focus(); return null; }
+        const catVal = fitCatToDocType(fd.category || recArcCat(rec), docTypeVal);
+        if (docTypeVal === PAY_DOC_TYPE && !isQtCat(catVal) && !(parseInt(fd.pay_round, 10) > 0)) { toast('Vui lòng nhập Đợt (số nguyên từ 1 trở lên) cho Hồ sơ Thanh toán', 1); $('#recRoundSel') && $('#recRoundSel').focus(); return null; }
         if (!isInt && !String(fd.contract_name || '').trim()) { toast('Vui lòng nhập Tên Hợp đồng', 1); $('#recHdNameIn') && $('#recHdNameIn').focus(); return null; }
         // Dùng đúng cách viết số Hợp đồng đã có (không phân biệt hoa/thường) để không bị tách nhóm
         const hdHit = knownContracts(targetBid).find(fd.contract, ctrVal);
@@ -14173,8 +14241,8 @@ th { font-weight: 600; }
           // Mã Biên Bản chỉ áp dụng cho HS Hiện trường
           bb_code: hasBBDoc(docTypeVal) ? String(fd.bb_code || '').trim() : '',
           doc_type: docTypeVal,
-          category: fitCatToDocType(fd.category || recArcCat(rec), docTypeVal),
-          pay_round: docTypeVal === PAY_DOC_TYPE ? parseInt(fd.pay_round, 10) : '',
+          category: catVal,
+          pay_round: docTypeVal === PAY_DOC_TYPE ? normPayRound(fd.pay_round, catVal) : '',
           // Không phải HS Thanh toán thì không có Giá trị đề nghị
           amount: amtVisible(docTypeVal) ? parseNum(fd.amount) : 0,
           file_name: String(fd.file_name || '').trim(),
@@ -16778,7 +16846,7 @@ th { font-weight: 600; }
 
   // Tổng giá trị tách 2 nhóm: (1) Hợp đồng + Phụ lục, (2) Thanh Quyết toán
   const ARC_SUM_HD = ['Hợp đồng', 'Phụ lục', 'Phụ lục phát sinh'];
-  const ARC_SUM_TT = ['Thanh Quyết toán'];
+  const ARC_SUM_TT = ['Thanh toán', 'Quyết toán'];
   const arcTotals = (list) => list.reduce((a, d) => {
     const n = parseNum(d.amount);
     if (ARC_SUM_HD.includes(d.category)) { a.hd += n; a.nHd++; } else if (ARC_SUM_TT.includes(d.category)) { a.tt += n; a.nTt++; }
@@ -16853,7 +16921,7 @@ th { font-weight: 600; }
     return { F, hasFlt, allDocs, docs, pendingAll, groups, glist, scope, internal };
   }
 
-  const ARC_CHIP_SUM = ['Hợp đồng', 'Phụ lục', 'Phụ lục phát sinh', 'Thanh Quyết toán', 'Quyết định Phạt'];
+  const ARC_CHIP_SUM = ['Hợp đồng', 'Phụ lục', 'Phụ lục phát sinh', 'Thanh toán', 'Quyết toán', 'Quyết định Phạt'];
   const arcSortDocs = (list) => list.slice().sort((a, b) => (ARC_CATS.indexOf(a.category) - ARC_CATS.indexOf(b.category)) || String(b.doc_date || '').localeCompare(String(a.doc_date || '')));
   const arcCtrSub = (g, showBoard) => [showBoard ? boardName(g.board_id) : '', g.account ? '@' + g.account.username : '', g.account && g.account.tax_code ? 'MST: ' + g.account.tax_code : ''].filter(Boolean).map(esc).join(' · ');
 
@@ -17235,7 +17303,7 @@ th { font-weight: 600; }
         }
         if (!(it.Y || it.CS || it.CT || it.DI)) { skipped.push({ r: it.r, ctr, lbl: it.lbl, why: 'Đợt chưa phát sinh (trống giá trị)' }); return; }
         const others = Object.keys(BCSL_TT_COLS).filter(x => x !== ttCol && it[x]).map(x => `${BCSL_TT_COLS[x].split(' – ')[1]}: ${money(it[x])}`);
-        out.push({ ...base(it), category: (k === 'TT' || k === 'QT') ? 'Thanh Quyết toán' : 'Khác', title: `${it.lbl} – ${c.V}`, amount: Math.round(it[ttCol] || 0), note: [nb, ...others].filter(Boolean).join('; ') });
+        out.push({ ...base(it), category: k === 'TT' ? 'Thanh toán' : (k === 'QT' ? 'Quyết toán' : 'Khác'), title: `${it.lbl} – ${c.V}`, amount: Math.round(it[ttCol] || 0), note: [nb, ...others].filter(Boolean).join('; ') });
       });
       // Giá trị Hợp đồng: cột Z (Giá trị HĐ) → dòng chi tiết "Hợp đồng" → Tổng HĐ+PL (Y) trừ Phụ lục
       const hdDet = hdItem ? (hdItem.Y || hdItem.Z) : 0;
@@ -17361,9 +17429,9 @@ th { font-weight: 600; }
       const diff = R ? bcslDiff(imp, st.board) : { add: [], upd: [], same: [], del: [] };
       st.nY = nY; st.nDet = nDet;
       st.diff = diff;
-      const cats = ['Hợp đồng', 'Phụ lục', 'Thanh Quyết toán', 'Khác'].map(c => ({ c, n: imp.filter(d => d.category === c).length }));
+      const cats = ['Hợp đồng', 'Phụ lục', 'Thanh toán', 'Quyết toán', 'Khác'].map(c => ({ c, n: imp.filter(d => d.category === c).length }));
       const sumHd = imp.filter(d => ARC_SUM_HD.includes(d.category)).reduce((a, d) => a + d.amount, 0);
-      const sumTt = imp.filter(d => d.category === 'Thanh Quyết toán').reduce((a, d) => a + d.amount, 0);
+      const sumTt = imp.filter(d => isTqtCat(d.category)).reduce((a, d) => a + d.amount, 0);
       const nCtr = new Set(imp.map(d => norm(d.contractor))).size;
       const holds = R ? R.review.filter(x => x.hold) : [];
       const warns = R ? R.review.filter(x => !x.hold) : [];
