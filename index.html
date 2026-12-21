@@ -1409,6 +1409,9 @@ table.ho-tbl tfoot td {
   padding: 12px 13px;
   margin-top: 6px;
 }
+.act-row { display: flex; flex-direction: column; gap: 8px; }
+.act-grp { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.act-grp.fwd + .act-grp.back { padding-top: 8px; border-top: 1px dashed rgba(100, 116, 139, .28); }
 .admin-panel {
   border: 1.5px solid #fca5a5;
   background: var(--crit-l);
@@ -4966,6 +4969,7 @@ body.dark table.dwg-tbl tr.dwg-fresh td { background: #2a2414; }
 .mx-opt.on .mx-chk { border-color: var(--mx-c); background: radial-gradient(circle, var(--mx-c) 45%, transparent 50%); }
 .mx-people { margin: -2px 0 2px 34px; padding: 7px 9px; border-radius: 9px; background: color-mix(in srgb, var(--mx-c) 6%, transparent); border: 1px dashed color-mix(in srgb, var(--mx-c) 38%, transparent); display: flex; flex-direction: column; gap: 4px; max-height: 150px; overflow: auto; }
 .mx-people[hidden] { display: none; }
+[data-pk="asg"] .mx-list { max-height: min(300px, 46vh); overflow: auto; padding: 2px 3px 2px 0; }
 .mx-people-h { font-size: 10.8px; color: var(--muted); margin-bottom: 1px; }
 .mx-person { display: flex; align-items: center; gap: 7px; font-size: 12.4px; cursor: pointer; }
 .mx-person input { width: 15px; height: 15px; margin: 0; accent-color: var(--mx-c); flex: 0 0 auto; }
@@ -13815,6 +13819,42 @@ th { font-weight: 600; }
       // Thanh thao tác luân chuyển theo đúng giai đoạn & vai trò
       let actPanelHtml = '';
       if (!isNew && rec.stage !== 'done') {
+        // Popup luân chuyển: 4 Quản lý chuyển cho nhau · mọi Ban trình 2 cấp Trưởng Ban / Phó Ban
+        const pkOpt = (key, m) => {
+          const o = { key, code: m.code, color: m.color, name: m.dept, short: m.short, who: firstStaffName(m.role, m.dept) };
+          // Quản lý / Phó Ban QLDA: nhiều người → chọn 1 người nhận
+          if (m.multi) { o.people = peopleOfNode(m.role, m.code); o.who = o.people.length > 1 ? `${o.people.length} người – chọn 1 người bên dưới` : (o.people[0] || ''); if (o.people.length < 2) delete o.people; }
+          return o;
+        };
+        const pickPopHtml = (pid, btnLabel, btnCls, title, sub, opts, verb) => `<span class="mx-wrap" data-pk="${pid}" data-verb="${verb || 'Chuyển'}">
+            <button type="button" class="btn ${btnCls} pk-btn" aria-haspopup="dialog" aria-expanded="false">${btnLabel}</button>
+            <div class="mx-pop" role="dialog" aria-label="${esc(title)}" hidden>
+              <div class="mx-head"><b>${esc(title)}</b><small>${esc(sub)}</small></div>
+              <div class="mx-list" role="radiogroup">${opts.map(o => `<button type="button" class="mx-opt" data-pk-to="${o.key}" data-short="${esc(o.short)}" role="radio" aria-checked="false" style="--mx-c:${o.color}"><i class="mx-code">${o.code}</i><span class="mx-txt"><b>${esc(o.name)}</b><small>${o.sub != null ? o.sub : (o.who && o.who !== o.name ? '👤 ' + esc(o.who) : 'Chưa gán người')}</small></span><i class="mx-chk" aria-hidden="true"></i></button>${o.people && o.people.length ? `<div class="mx-people" data-pk-people="${o.key}" style="--mx-c:${o.color}" hidden><div class="mx-people-h">Chọn 1 người nhận</div>${o.people.map((n, i) => `<label class="mx-person"><input type="radio" name="pk_${pid}_${o.key}" value="${esc(n)}" ${i === 0 ? 'checked' : ''}><span>${esc(n)}</span></label>`).join('')}</div>` : ''}`).join('')}</div>
+              <input type="text" class="mx-note" placeholder="Lý do / ghi chú chuyển (không bắt buộc)" autocomplete="off">
+              <div class="mx-acts"><button type="button" class="btn sm pk-cancel">Hủy</button><button type="button" class="btn sm purple pk-ok" disabled>${verb || 'Chuyển'}</button></div>
+            </div>
+          </span>`;
+        // Popup giao việc: Quản lý chọn 1 người nhận việc (kèm số Hồ sơ người đó đang giữ)
+        const ASG = {
+          site_mgr_assign: { wf: 'site_assign', role: 'site_staff', node: 'B3', stage: 'site_staff', color: '#4f46e5', dept: 'GSHT Xây dựng', cls: 'primary' },
+          infra_mgr_assign: { wf: 'infra_assign', role: 'site_infra', node: 'B10', stage: 'site_infra', color: '#7e22ce', dept: 'GSHT Hạ tầng', cls: 'primary' },
+          survey_mgr_assign: { wf: 'survey_assign', role: 'survey_staff', node: 'B8', stage: 'survey_staff', color: '#0369a1', dept: 'BP Trắc đạc', cls: 'primary' },
+          qs_mgr_assign: { wf: 'qs_assign', role: 'qs_staff', node: 'B5', stage: 'qs_staff', color: '#0f766e', dept: 'BP QS', cls: 'teal' }
+        };
+        const asgPopHtml = (st) => {
+          const a = ASG[st];
+          const names = peopleOfNode(a.role, a.node);
+          const ini = (n) => String(n).trim().split(/\s+/).slice(-2).map(w => w[0] || '').join('').toUpperCase();
+          const load = (n) => DB.records.filter(r => r.id !== rec.id && Number(r.board_id) === Number(rec.board_id) && r.stage === a.stage && norm(r.holder || r.pic) === norm(n)).length;
+          const opts = (names.length ? names : [a.dept]).map((n, i) => {
+            const c = names.length ? load(n) : 0;
+            return { key: 'p' + i, code: names.length ? esc(ini(n)) : a.node, color: a.color, name: n, short: n,
+              sub: names.length ? (c ? `Đang giữ ${c} Hồ sơ` : 'Đang rảnh') : 'Chưa gán người' };
+          });
+          return pickPopHtml('asg', `👤 Giao ${a.dept} kiểm tra`, a.cls, `Chọn người nhận việc · ${a.dept}`, 'Chọn 1 người kiểm tra Hồ sơ này', opts, 'Giao')
+            + `<button type="button" data-wf="${a.wf}" hidden></button>`;
+        };
         const btns = [];
         if (isCtr && rec.stage === 'returned') {
           btns.push('<button type="button" class="btn primary" data-wf="resubmit">Nộp lại Hồ sơ cho Hành chính</button>');
@@ -13835,9 +13875,7 @@ th { font-weight: 600; }
           btns.push('<button type="button" class="btn danger" data-wf="return_ctr">Trả lại Nhà thầu bổ sung</button>');
         }
         if ((u.role === 'site_mgr' || isAdm) && rec.stage === 'site_mgr_assign') {
-          const siteStaff = staffByRole('site_staff');
-          btns.push(`<select id="wfAssignSite" style="height:34px;font-size:12.6px">${siteStaff.length ? siteStaff.map(x => `<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('') : '<option value="">GSHT Xây dựng</option>'}</select>`);
-          btns.push('<button type="button" class="btn primary" data-wf="site_assign">Giao GSHT Xây dựng kiểm tra</button>');
+          btns.push(asgPopHtml('site_mgr_assign'));
           btns.push('<button type="button" class="btn danger" data-wf="return_ctr">Trả lại Nhà thầu bổ sung</button>');
         }
         if ((u.role === 'site_staff' || isAdm) && rec.stage === 'site_staff') {
@@ -13845,14 +13883,11 @@ th { font-weight: 600; }
           btns.push('<button type="button" class="btn danger" data-wf="return_ctr">Trả lại Nhà thầu bổ sung</button>');
         }
         if ((u.role === 'site_mgr' || isAdm) && rec.stage === 'site_mgr_confirm') {
-          btns.push('<button type="button" class="btn teal" data-wf="site_to_qs">Chuyển sang nhánh Quản lý QS</button>');
           btns.push('<button type="button" class="btn warn" data-wf="site_recheck">Kiểm tra lại (về GSHT Xây dựng)</button>');
           btns.push('<button type="button" class="btn danger" data-wf="return_ctr">Trả lại Nhà thầu bổ sung</button>');
         }
         if ((u.role === 'infra_mgr' || isAdm) && rec.stage === 'infra_mgr_assign') {
-          const ifStaff = staffByRole('site_infra');
-          btns.push(`<select id="wfAssignInfra" style="height:34px;font-size:12.6px">${ifStaff.length ? ifStaff.map(x => `<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('') : '<option value="">GSHT Hạ tầng</option>'}</select>`);
-          btns.push('<button type="button" class="btn primary" data-wf="infra_assign">Giao GSHT Hạ tầng kiểm tra</button>');
+          btns.push(asgPopHtml('infra_mgr_assign'));
           btns.push('<button type="button" class="btn danger" data-wf="return_ctr">Trả lại Nhà thầu bổ sung</button>');
         }
         if ((u.role === 'site_infra' || isAdm) && rec.stage === 'site_infra') {
@@ -13860,14 +13895,11 @@ th { font-weight: 600; }
           btns.push('<button type="button" class="btn danger" data-wf="return_ctr">Trả lại Nhà thầu bổ sung</button>');
         }
         if ((u.role === 'infra_mgr' || isAdm) && rec.stage === 'infra_mgr_confirm') {
-          btns.push('<button type="button" class="btn teal" data-wf="infra_to_qs">Chuyển sang nhánh Quản lý QS</button>');
           btns.push('<button type="button" class="btn warn" data-wf="infra_recheck">Kiểm tra lại (về GSHT Hạ tầng)</button>');
           btns.push('<button type="button" class="btn danger" data-wf="return_ctr">Trả lại Nhà thầu bổ sung</button>');
         }
         if ((u.role === 'survey_mgr' || isAdm) && rec.stage === 'survey_mgr_assign') {
-          const svStaff = staffByRole('survey_staff');
-          btns.push(`<select id="wfAssignSurvey" style="height:34px;font-size:12.6px">${svStaff.length ? svStaff.map(x => `<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('') : '<option value="">BP Trắc đạc</option>'}</select>`);
-          btns.push('<button type="button" class="btn primary" data-wf="survey_assign">Giao BP Trắc đạc kiểm tra</button>');
+          btns.push(asgPopHtml('survey_mgr_assign'));
           btns.push('<button type="button" class="btn danger" data-wf="return_ctr">Trả lại Nhà thầu bổ sung</button>');
         }
         if ((u.role === 'survey_staff' || isAdm) && rec.stage === 'survey_staff') {
@@ -13875,14 +13907,11 @@ th { font-weight: 600; }
           btns.push('<button type="button" class="btn danger" data-wf="return_ctr">Trả lại Nhà thầu bổ sung</button>');
         }
         if ((u.role === 'survey_mgr' || isAdm) && rec.stage === 'survey_mgr_confirm') {
-          btns.push('<button type="button" class="btn teal" data-wf="survey_to_qs">Chuyển sang nhánh Quản lý QS</button>');
           btns.push('<button type="button" class="btn warn" data-wf="survey_recheck">Kiểm tra lại (về BP Trắc đạc)</button>');
           btns.push('<button type="button" class="btn danger" data-wf="return_ctr">Trả lại Nhà thầu bổ sung</button>');
         }
         if ((u.role === 'qs_mgr' || isAdm) && rec.stage === 'qs_mgr_assign') {
-          const qsStaff = staffByRole('qs_staff');
-          btns.push(`<select id="wfAssignQs" style="height:34px;font-size:12.6px">${qsStaff.length ? qsStaff.map(x => `<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('') : '<option value="Lê Minh C">Lê Minh C</option>'}</select>`);
-          btns.push('<button type="button" class="btn teal" data-wf="qs_assign">Giao BP QS kiểm tra</button>');
+          btns.push(asgPopHtml('qs_mgr_assign'));
           btns.push('<button type="button" class="btn danger" data-wf="return_ctr">Trả lại Nhà thầu bổ sung</button>');
         }
         if ((u.role === 'qs_staff' || isAdm) && rec.stage === 'qs_staff') {
@@ -13902,26 +13931,8 @@ th { font-weight: 600; }
           btns.push('<button type="button" class="btn good" data-wf="hc_finish">Hoàn thành &amp; Trả kết quả cho Nhà thầu</button>');
         }
 
-        // Popup luân chuyển: 4 Quản lý chuyển cho nhau · mọi Ban trình 2 cấp Trưởng Ban / Phó Ban
-        const pkOpt = (key, m) => {
-          const o = { key, code: m.code, color: m.color, name: m.dept, short: m.short, who: firstStaffName(m.role, m.dept) };
-          // Quản lý / Phó Ban QLDA: nhiều người → chọn 1 người nhận
-          if (m.multi) { o.people = peopleOfNode(m.role, m.code); o.who = o.people.length > 1 ? `${o.people.length} người – chọn 1 người bên dưới` : (o.people[0] || ''); if (o.people.length < 2) delete o.people; }
-          return o;
-        };
-        const pickPopHtml = (pid, btnLabel, btnCls, title, sub, opts) => `<span class="mx-wrap" data-pk="${pid}">
-            <button type="button" class="btn ${btnCls} pk-btn" aria-haspopup="dialog" aria-expanded="false">${btnLabel}</button>
-            <div class="mx-pop" role="dialog" aria-label="${esc(title)}" hidden>
-              <div class="mx-head"><b>${esc(title)}</b><small>${esc(sub)}</small></div>
-              <div class="mx-list" role="radiogroup">${opts.map(o => `<button type="button" class="mx-opt" data-pk-to="${o.key}" data-short="${esc(o.short)}" role="radio" aria-checked="false" style="--mx-c:${o.color}"><i class="mx-code">${o.code}</i><span class="mx-txt"><b>${esc(o.name)}</b><small>${o.who && o.who !== o.name ? '👤 ' + esc(o.who) : 'Chưa gán người'}</small></span><i class="mx-chk" aria-hidden="true"></i></button>${o.people && o.people.length ? `<div class="mx-people" data-pk-people="${o.key}" style="--mx-c:${o.color}" hidden><div class="mx-people-h">Chọn 1 người nhận</div>${o.people.map((n, i) => `<label class="mx-person"><input type="radio" name="pk_${pid}_${o.key}" value="${esc(n)}" ${i === 0 ? 'checked' : ''}><span>${esc(n)}</span></label>`).join('')}</div>` : ''}`).join('')}</div>
-              <input type="text" class="mx-note" placeholder="Lý do / ghi chú chuyển (không bắt buộc)" autocomplete="off">
-              <div class="mx-acts"><button type="button" class="btn sm pk-cancel">Hủy</button><button type="button" class="btn sm purple pk-ok" disabled>Chuyển</button></div>
-            </div>
-          </span>`;
         const mxCur = MGR_XFER_KEY_OF(rec.stage);
         const canMx = !!mxCur && (u.role === MGR_XFER[mxCur].role || isAdm);
-        if (canMx) btns.push(pickPopHtml('mgr', '⇄ Chuyển Quản lý khác', 'purple', 'Chuyển Hồ sơ cho Quản lý khác', 'Đang ở: ' + MGR_XFER[mxCur].dept,
-          Object.keys(MGR_XFER).filter(k => k !== mxCur).map(k => pkOpt(k, MGR_XFER[k]))));
         const lvCur = MGMT_LV_OF(rec.stage);
         const canLv = canMx || ((u.role === 'admin_office' || isAdm) && rec.stage === 'hc_received')
           || (!!lvCur && (isAdm || u.role === 'admin_sub' || u.role === MGMT_LV[lvCur].role));
@@ -13931,11 +13942,18 @@ th { font-weight: 600; }
             lvCur ? 'Chuyển trong Ban lãnh đạo QLDA' : 'Trình Ban lãnh đạo QLDA xác nhận', lvCur ? 'Đang ở: ' + MGMT_LV[lvCur].dept : 'Chọn cấp nhận Hồ sơ',
             Object.keys(MGMT_LV).filter(k => k !== lvCur).map(k => pkOpt(k, MGMT_LV[k]))));
         }
+        if (canMx) btns.push(pickPopHtml('mgr', '⇄ Chuyển Quản lý khác', 'purple', 'Chuyển Hồ sơ cho Quản lý khác', 'Đang ở: ' + MGR_XFER[mxCur].dept,
+          Object.keys(MGR_XFER).filter(k => k !== mxCur).map(k => pkOpt(k, MGR_XFER[k]))));
         if (btns.length) {
           actPanelHtml = `
             <div class="act-panel full">
               <div style="font-weight:600;font-size:12.8px;color:var(--brand-d);margin-bottom:7px">Thao tác luân chuyển (${esc(stageMeta(rec.stage).label)})</div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${btns.join('')}</div>
+              ${(() => {
+                // Chia 2 nhóm: chuyển tiếp (trái) · trả về / kiểm tra lại (phải)
+                const isBack = (h) => /data-wf="(return_ctr|[a-z_]*recheck)"/.test(h);
+                const fwd = btns.filter(h => !isBack(h)), back = btns.filter(isBack);
+                return `<div class="act-row">${fwd.length ? `<div class="act-grp fwd">${fwd.join('')}</div>` : ''}${back.length ? `<div class="act-grp back">${back.join('')}</div>` : ''}</div>`;
+              })()}
             </div>`;
         }
       }
@@ -14563,7 +14581,16 @@ th { font-weight: 600; }
       };
 
       // Popup luân chuyển (dùng chung): chọn nơi nhận → ghi chú → Chuyển
+      let asgPick = null;
+      const asgNote = () => (asgPick && asgPick.note ? ' – ' + asgPick.note : '');
       const PK_RUN = {
+        asg: (k, note) => {
+          const o = $(`[data-pk="asg"] [data-pk-to="${k}"]`);
+          const hb = $('[data-pk="asg"] + [data-wf]');
+          if (!o || !hb) return;
+          asgPick = { name: o.dataset.short, note };
+          hb.click();
+        },
         mgr: (k, note, chosen) => {
           const from = MGR_XFER[MGR_XFER_KEY_OF(rec.stage)], to = MGR_XFER[k];
           const holder = chosen && chosen.length ? chosen[0] : (peopleOfNode(to.role, to.code)[0] || firstStaffName(to.role, to.dept));
@@ -14608,9 +14635,14 @@ th { font-weight: 600; }
           $$('[data-pk-people]', pop).forEach(x => { x.hidden = x.dataset.pkPeople !== pick; });
           try { pop.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (_) {}
           ok.disabled = false;
-          ok.textContent = `Chuyển ${b.dataset.short}`;
+          ok.textContent = `${wrap.dataset.verb || 'Chuyển'} ${b.dataset.short}`;
         });
         $('.pk-cancel', wrap).onclick = closeP;
+        if (pid === 'asg') {
+          $('.mx-note', wrap).placeholder = 'Ghi chú giao việc (không bắt buộc)';
+          const only = $$('[data-pk-to]', pop);
+          if (only.length === 1) only[0].click();
+        }
         pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeP(); xb.focus(); } });
         document.addEventListener('pointerdown', function pkOut(e) {
           if (!document.body.contains(pop)) { document.removeEventListener('pointerdown', pkOut, true); return; }
@@ -14638,8 +14670,8 @@ th { font-weight: 600; }
           const im = firstStaffName('infra_mgr', 'Quản lý GSHT Hạ tầng');
           commitStage('infra_mgr_assign', 'Quản lý GSHT Hạ tầng', im, 'Chuyển QL GSHT Hạ tầng', `Chuyển ${im} phân công GSHT Hạ tầng kiểm tra`);
         } else if (wf === 'infra_assign') {
-          const pic = ($('#wfAssignInfra') && $('#wfAssignInfra').value) || firstStaffName('site_infra', 'GSHT Hạ tầng');
-          commitStage('site_infra', 'GSHT Hạ tầng', pic, 'QL GSHT Hạ tầng giao việc', `Giao ${pic} kiểm tra hạ tầng`, () => { rec.pic = pic; });
+          const pic = (asgPick && asgPick.name) || ($('#wfAssignInfra') && $('#wfAssignInfra').value) || firstStaffName('site_infra', 'GSHT Hạ tầng');
+          commitStage('site_infra', 'GSHT Hạ tầng', pic, 'QL GSHT Hạ tầng giao việc', `Giao ${pic} kiểm tra hạ tầng${asgNote()}`, () => { rec.pic = pic; });
         } else if (wf === 'infra_submit') {
           const im = firstStaffName('infra_mgr', 'Quản lý GSHT Hạ tầng');
           commitStage('infra_mgr_confirm', 'Quản lý GSHT Hạ tầng', im, 'Trình QL GSHT Hạ tầng', `GSHT Hạ tầng đã kiểm tra xong, trình ${im} xác nhận`);
@@ -14653,8 +14685,8 @@ th { font-weight: 600; }
           const sv = firstStaffName('survey_mgr', 'Quản lý Trắc đạc');
           commitStage('survey_mgr_assign', 'Quản lý Trắc đạc', sv, 'Chuyển QL Trắc đạc', `Chuyển ${sv} phân công kiểm tra trắc đạc`);
         } else if (wf === 'survey_assign') {
-          const pic = ($('#wfAssignSurvey') && $('#wfAssignSurvey').value) || firstStaffName('survey_staff', 'BP Trắc đạc');
-          commitStage('survey_staff', 'Bộ phận Trắc đạc', pic, 'QL Trắc đạc giao việc', `Giao ${pic} kiểm tra trắc đạc`, () => { rec.pic = pic; });
+          const pic = (asgPick && asgPick.name) || ($('#wfAssignSurvey') && $('#wfAssignSurvey').value) || firstStaffName('survey_staff', 'BP Trắc đạc');
+          commitStage('survey_staff', 'Bộ phận Trắc đạc', pic, 'QL Trắc đạc giao việc', `Giao ${pic} kiểm tra trắc đạc${asgNote()}`, () => { rec.pic = pic; });
         } else if (wf === 'survey_submit') {
           const sv = firstStaffName('survey_mgr', 'Quản lý Trắc đạc');
           commitStage('survey_mgr_confirm', 'Quản lý Trắc đạc', sv, 'Trình QL Trắc đạc', `BP Trắc đạc đã kiểm tra xong, trình ${sv} xác nhận`);
@@ -14672,8 +14704,8 @@ th { font-weight: 600; }
           const mg = firstStaffName('mgmt', 'Bộ phận Quản trị');
           commitStage('admin_dept_confirm', 'Bộ phận Quản trị', mg, 'HC chuyển Quản trị', `Hành chính chuyển thẳng sang ${mg} xác nhận`, () => { rec.mgmt_from = 'hc'; });
         } else if (wf === 'site_assign') {
-          const pic = ($('#wfAssignSite') && $('#wfAssignSite').value) || firstStaffName('site_staff', 'GSHT Xây dựng');
-          commitStage('site_staff', 'GSHT Xây dựng', pic, 'QL GSHT Xây dựng giao việc', `Giao ${pic} kiểm tra xây dựng`, () => { rec.pic = pic; });
+          const pic = (asgPick && asgPick.name) || ($('#wfAssignSite') && $('#wfAssignSite').value) || firstStaffName('site_staff', 'GSHT Xây dựng');
+          commitStage('site_staff', 'GSHT Xây dựng', pic, 'QL GSHT Xây dựng giao việc', `Giao ${pic} kiểm tra xây dựng${asgNote()}`, () => { rec.pic = pic; });
         } else if (wf === 'site_submit') {
           const sm = firstStaffName('site_mgr', 'Quản lý GSHT Xây dựng');
           commitStage('site_mgr_confirm', 'Quản lý GSHT Xây dựng', sm, 'Trình QL GSHT Xây dựng', `GSHT Xây dựng đã kiểm tra xong, trình ${sm} xác nhận`);
@@ -14684,8 +14716,8 @@ th { font-weight: 600; }
           const mg = firstStaffName('mgmt', 'Bộ phận Quản trị');
           commitStage('admin_dept_confirm', 'Bộ phận Quản trị', mg, 'Chuyển thẳng Quản trị', `QL GSHT Xây dựng chuyển thẳng sang ${mg}`, () => { rec.mgmt_from = 'site'; });
         } else if (wf === 'qs_assign') {
-          const pic = ($('#wfAssignQs') && $('#wfAssignQs').value) || firstStaffName('qs_staff', 'Bộ phận QS');
-          commitStage('qs_staff', 'Bộ phận QS', pic, 'QL QS giao việc', `Giao ${pic} kiểm tra chính`, () => { rec.pic = pic; rec.passed_qs = true; });
+          const pic = (asgPick && asgPick.name) || ($('#wfAssignQs') && $('#wfAssignQs').value) || firstStaffName('qs_staff', 'Bộ phận QS');
+          commitStage('qs_staff', 'Bộ phận QS', pic, 'QL QS giao việc', `Giao ${pic} kiểm tra chính${asgNote()}`, () => { rec.pic = pic; rec.passed_qs = true; });
         } else if (wf === 'qs_submit') {
           const qm = firstStaffName('qs_mgr', 'Quản lý QS');
           commitStage('qs_mgr_confirm', 'Quản lý QS', qm, 'Trình QL QS', `BP QS hoàn tất thẩm tra, trình ${qm} duyệt`, () => { rec.passed_qs = true; });
