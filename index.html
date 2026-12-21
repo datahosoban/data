@@ -365,6 +365,22 @@ textarea { resize: vertical; min-height: 60px; }
   font-weight: 500;
 }
 .login-step-hint { text-align: center; font-size: 12.8px; color: var(--ink3); }
+/* Luồng mới: Đăng nhập trước → (Admin) chọn Ban QLDA / tạo Ban mới */
+#loginScreen.step-login .login-card { display: none; }
+#loginScreen.step-login .login-glass-overlay { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
+#loginScreen.step-login #loginGlassClose, #loginScreen.step-login #loginChangeBoard { display: none; }
+.login-who { font-size: 13px; color: var(--ink2); margin-top: -4px; }
+.login-step-back { border: 0; background: none; color: var(--brand); font: inherit; font-size: 13px; cursor: pointer; padding: 4px 8px; border-radius: 8px; }
+.login-step-back:hover { background: var(--brand-l); }
+.board-card.all-card .bc-name { color: var(--brand-d); }
+@media (max-width: 760px) {
+  #loginScreen.step-board { padding-top: 70px; place-items: start center; }
+  #loginScreen.step-board .login-card { padding: 20px 14px 16px; gap: 12px; }
+  #loginScreen.step-board .login-head h1 { font-size: 18px; }
+  #loginScreen.step-board .board-grid { gap: 8px; }
+  #loginScreen.step-board .board-card { flex: 1 1 100%; max-width: none; min-width: 0; padding: 11px 12px; gap: 2px; }
+  #loginScreen.step-board .board-card .bc-plus { width: 26px; height: 26px; font-size: 16px; }
+}
 
 /* Hộp kính mờ đăng nhập & hộp hỏi người đăng nhập (Nhà thầu) */
 .login-glass-overlay {
@@ -4791,6 +4807,8 @@ body.dark table.dwg-tbl tr.dwg-fresh td { background: #2a2414; }
 }
 
 /* ===== MENU CHỌN BAN QLDA (thay danh sách mặc định của trình duyệt, đồng bộ giao diện) ===== */
+.bs-menu button.bs-new { color: var(--brand); }
+.bs-menu button.bs-new .bs-ic { font-size: 18px; font-weight: 500; font-style: normal; border: 1px dashed #93c5fd; background: transparent; }
 .bs-menu { position: fixed; z-index: 400; min-width: 220px; max-width: min(340px, calc(100vw - 16px)); max-height: min(60vh, 420px); overflow-y: auto;
   padding: 6px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-md);
   display: flex; flex-direction: column; gap: 2px; animation: modalIn .16s cubic-bezier(.22, 1, .36, 1); }
@@ -4833,10 +4851,11 @@ th { font-weight: 600; }
 
     <div class="board-picker-sec">
       <div class="board-picker-title">Chọn Ban QLDA để làm việc</div>
+      <div class="login-who" id="loginWho"></div>
       <div id="loginBoardGrid" class="board-grid"></div>
     </div>
 
-    <div class="login-step-hint">Bấm chọn Ban QLDA ở trên để mở khung đăng nhập</div>
+    <div class="login-step-hint"><button type="button" class="login-step-back" id="loginRelogin">← Đăng nhập tài khoản khác</button></div>
   </div>
 
   <!-- Khung đăng nhập kính mờ -->
@@ -4844,7 +4863,7 @@ th { font-weight: 600; }
     <form class="login-glass-card" id="loginForm">
       <button type="button" class="login-glass-close" id="loginGlassClose" aria-label="Đóng">×</button>
       <div class="login-glass-head">
-        <div class="login-glass-badge" id="loginBoardBadge">Ban QLDA Sài Gòn</div>
+        <div class="login-glass-badge" id="loginBoardBadge">Giao nhận Hồ sơ – Hệ thống Ban QLDA</div>
         <h2 class="login-glass-title" id="loginGlassTitle" data-i="Đăng nhập">Đăng nhập</h2>
       </div>
 
@@ -5087,15 +5106,15 @@ th { font-weight: 600; }
       if (path === '/api/me') return J(200, s ? { authed: true, actor: s } : { authed: false });
       if (path === '/api/login') {
         if (b.tab === 'contractor') {
-          const c = (D.contractors || []).find(x => eqi(x.username, b.username) && x.password === b.password && Number(x.board_id) === Number(b.boardId));
+          const c = (D.contractors || []).find(x => eqi(x.username, b.username) && x.password === b.password && (b.boardId == null || Number(x.board_id) === Number(b.boardId)));
           if (!c) return J(401, { error: 'bad_login', message: 'Sai tên đăng nhập hoặc mật khẩu.' });
           if (c.status && c.status !== 'active') return J(403, { error: 'locked', message: 'Tài khoản Nhà thầu đang bị khóa / chưa kích hoạt.' });
           setS({ type: 'contractor', contractorId: c.id, boardId: c.board_id, actorId: null });
           return J(200, { contractor: cp(c) });
         }
-        const u = (D.users || []).find(x => eqi(x.username, b.username) && x.password === b.password && (x.role === 'admin' || Number(x.board_id) === Number(b.boardId)));
+        const u = (D.users || []).find(x => eqi(x.username, b.username) && x.password === b.password && (x.role === 'admin' || b.boardId == null || Number(x.board_id) === Number(b.boardId)));
         if (!u) return J(401, { error: 'bad_login', message: 'Sai tên đăng nhập hoặc mật khẩu.' });
-        setS({ type: 'staff', userId: u.id, boardId: u.role === 'admin' ? Number(b.boardId) : u.board_id });
+        setS({ type: 'staff', userId: u.id, role: u.role, boardId: u.role === 'admin' ? (Number(b.boardId) || Number((D.boards[0] || {}).id) || null) : u.board_id });
         return J(200, { user: cp(u) });
       }
       if (path === '/api/logout') { if (s) presLocal(s, true); setS(null); return J(200, { ok: true }); }
@@ -6877,7 +6896,7 @@ th { font-weight: 600; }
   function loadCfg() {
     try {
       const raw = localStorage.getItem(CFG_KEY);
-      if (raw) Object.assign(S, JSON.parse(raw));
+      if (raw) { const o = JSON.parse(raw); Object.assign(S, o); if (S.cfgBoardId === undefined) S.cfgBoardId = o.boardId; }
     } catch (_) {}
     if (!S.colFilters || typeof S.colFilters !== 'object') {
       S.colFilters = emptyColFilters();
@@ -7596,31 +7615,76 @@ th { font-weight: 600; }
     if (box) box.style.display = 'none';
   }
 
+  // Bước 2 (chỉ Admin chính – được làm việc ở nhiều Ban): chọn Ban QLDA hoặc tạo Ban mới ngay tại đây
   function renderLoginBoards() {
     const grid = $('#loginBoardGrid');
     if (!grid) return;
-    const sel = S.loginBoardId ? boardById(S.loginBoardId) : null;
-    grid.innerHTML = DB.boards.map(b => {
-      const recCnt = DB.records.filter(r => Number(r.board_id) === Number(b.id)).length;
-      const on = sel && Number(sel.id) === Number(b.id);
-      return `<button type="button" class="board-card ${on ? 'on' : ''}" data-lbid="${b.id}">
+    const u = currentUser();
+    const who = $('#loginWho');
+    if (who) who.innerHTML = u ? `Xin chào <b>${esc(u.name || u.username)}</b> · chọn Ban QLDA để vào làm việc` : '';
+    const recN = (bid) => DB.records.filter(r => bid == null || Number(r.board_id) === Number(bid)).length;
+    grid.innerHTML = DB.boards.map(b => `<button type="button" class="board-card" data-lbid="${b.id}">
         <span class="bc-name">${esc(b.name)}</span>
-        <span class="bc-meta">${recCnt} Hồ sơ đang theo dõi</span>
-        ${on ? '<span class="bc-chk">Đang chọn</span>' : ''}
-      </button>`;
-    }).join('');
-
-    $$('[data-lbid]', grid).forEach(btn => btn.onclick = () => {
-      S.loginBoardId = Number(btn.dataset.lbid);
-      const b = boardById(S.loginBoardId);
-      $('#loginBoardBadge').textContent = b ? b.name : 'Ban QLDA';
-      $('#loginErr').textContent = '';
-      $('#loginUsername').value = '';
-      $('#loginPassword').value = '';
+        <span class="bc-meta">${recN(b.id)} Hồ sơ đang theo dõi</span>
+      </button>`).join('')
+      + (DB.boards.length > 1 ? `<button type="button" class="board-card all-card" data-lbid="${ALL_BOARDS_ID}">
+        <span class="bc-name">Tất cả Ban QLDA (${DB.boards.length})</span>
+        <span class="bc-meta">${recN(null)} Hồ sơ · xem tổng hợp</span>
+      </button>` : '')
+      + (u && u.role === 'admin' ? `<button type="button" class="board-card add-card" id="loginAddBoard" title="Tạo Ban QLDA mới">
+        <span class="bc-plus">+</span>
+        <span class="bc-name">Tạo Ban QLDA mới</span>
+        <span class="bc-meta">Tạo xong vào làm việc ngay</span>
+      </button>` : '');
+    $$('[data-lbid]', grid).forEach(btn => btn.onclick = () => enterBoard(Number(btn.dataset.lbid)));
+    const ab = $('#loginAddBoard', grid);
+    if (ab) ab.onclick = () => openCreateBoard((nb) => enterBoard(Number(nb.id)));
+  }
+  function enterBoard(bid) {
+    S.boardId = bid;
+    S.colFilters = emptyColFilters();
+    saveCfg();
+    $('#loginScreen').classList.remove('step-board');
+    showApp();
+  }
+  function showLoginStep(step) {
+    const ls = $('#loginScreen');
+    ls.classList.toggle('step-login', step === 'login');
+    ls.classList.toggle('step-board', step === 'board');
+    if (step === 'login') {
       $('#loginGlassOverlay').classList.remove('hidden');
-      renderLoginBoards();
+      $('#loginErr').textContent = '';
+      $('#loginPassword').value = '';
       renderDemoChips();
-      setTimeout(() => $('#loginUsername').focus(), 40);
+      setTimeout(() => { const x = $('#loginUsername'); if (x && !$('#loginScreen').classList.contains('hidden')) x.focus(); }, 40);
+    } else {
+      $('#loginGlassOverlay').classList.add('hidden');
+      renderLoginBoards();
+    }
+  }
+  // Tạo Ban QLDA mới (Admin chính): dùng chung ở màn chọn Ban, menu chọn Ban và Cài đặt
+  function openCreateBoard(after) {
+    const u = realUser() || currentUser();
+    if (!u || u.role !== 'admin') return toast('Chỉ Admin được tạo Ban QLDA mới', 1);
+    UI.openConfirm({
+      title: 'Tạo Ban QLDA mới',
+      message: 'Nhập tên Ban QLDA mới. Ban mới tự có sẵn cơ cấu phòng ban, chức danh và quy trình hồ sơ mặc định.',
+      okText: 'Tạo Ban',
+      withInput: true,
+      required: true,
+      inputLabel: 'Tên Ban QLDA (VD: Ban QLDA Đà Nẵng)',
+      onConfirm: (raw) => {
+        let name = String(raw || '').trim().replace(/\s+/g, ' ');
+        if (!name) return toast('Vui lòng nhập tên Ban QLDA', 1);
+        if (!/^ban\s/i.test(name)) name = 'Ban QLDA ' + name.replace(/^qlda\s+/i, '');
+        if (DB.boards.some(x => norm(x.name) === norm(name))) return toast('Tên Ban đã tồn tại', 1);
+        const nb = { id: DB.nextId++, name, departments: clone(DEFAULT_DEPTS), titles: clone(DEFAULT_TITLES), structure: defaultStructureTemplate() };
+        DB.boards.push(nb);
+        addAudit('Ban QLDA', 'Thêm mới', name, null, Number(nb.id));
+        saveDB();
+        toast(`Đã tạo ${name}`);
+        if (after) after(nb);
+      }
     });
   }
 
@@ -7634,19 +7698,12 @@ th { font-weight: 600; }
     $('#loginUsername').focus();
   });
 
-  const closeLoginGlass = () => {
-    S.loginBoardId = null;
-    $('#loginGlassOverlay').classList.add('hidden');
-    renderLoginBoards();
-  };
-  $('#loginGlassClose').onclick = closeLoginGlass;
-  $('#loginChangeBoard').onclick = closeLoginGlass;
-  $('#loginGlassOverlay').onclick = (e) => { if (e.target === $('#loginGlassOverlay')) closeLoginGlass(); };
+  // Bước chọn Ban: quay lại đăng nhập tài khoản khác
+  $('#loginRelogin').onclick = async () => { await serverLogout(); resetSession(); showLogin(); };
 
   $('#loginForm').onsubmit = async (e) => {
     e.preventDefault();
-    const selBoard = boardById(S.loginBoardId);
-    if (!selBoard) { $('#loginErr').textContent = 'Vui lòng chọn Ban QLDA trước khi đăng nhập.'; return; }
+    // Đăng nhập trước: máy chủ tự xác định Ban QLDA của tài khoản (Admin chọn Ban ở bước sau)
     const uname = $('#loginUsername').value.trim();
     const pwd = $('#loginPassword').value;
     const btn = $('#loginSubmitBtn'); if (btn) btn.disabled = true;
@@ -7654,7 +7711,7 @@ th { font-weight: 600; }
 
     try {
       if (S.loginTab === 'contractor') {
-        const r = await API.post('/api/login', { boardId: selBoard.id, tab: 'contractor', username: uname, password: pwd });
+        const r = await API.post('/api/login', { boardId: null, tab: 'contractor', username: uname, password: pwd });
         const ctr = r.contractor;
         S.realUserId = ctr.id;
         S.realUserType = 'contractor';
@@ -7675,18 +7732,20 @@ th { font-weight: 600; }
         return;
       }
 
-      const r = await API.post('/api/login', { boardId: selBoard.id, tab: 'staff', username: uname, password: pwd });
+      const r = await API.post('/api/login', { boardId: null, tab: 'staff', username: uname, password: pwd });
       const usr = r.user;
       S.realUserId = usr.id;
       S.realUserType = 'staff';
       S.trialUserId = null;
       S.trialUserType = 'staff';
       S.contractorActor = null;
-      S.boardId = usr.role === 'admin' ? Number(selBoard.id) : Number(usr.board_id);
+      S.boardId = usr.role === 'admin' ? null : Number(usr.board_id);
       S.tab = 'mine';
       S.route = '#/handover';
       saveCfg();
       await loadServerDB();
+      // Admin chính làm việc được ở mọi Ban → chọn Ban (hoặc tạo Ban mới); tài khoản khác vào thẳng Ban của mình
+      if (usr.role === 'admin') { showLoginStep('board'); return; }
       $('#loginGlassOverlay').classList.add('hidden');
       showApp();
     } catch (err) {
@@ -8101,10 +8160,16 @@ th { font-weight: 600; }
     const sel = admin ? `<select id="${selId}" class="board-sel" aria-label="Chọn Ban QLDA làm việc">
         <option value="${ALL_BOARDS_ID}" ${isAll ? 'selected' : ''}>Tất cả Ban QLDA (${DB.boards.length})</option>
         ${DB.boards.map(b => `<option value="${b.id}" ${Number(aid) === Number(b.id) ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}
+        ${isRealAdmin() ? '<option value="__new">+ Tạo Ban QLDA mới</option>' : ''}
       </select>` : '';
     return { admin, sb, sel, title: admin ? 'Chọn Ban QLDA làm việc' : boardName(aid) };
   }
   function pickBoard(val) {
+    if (val === '__new') {
+      renderBrand(); renderTopBar(); // trả ô chọn về Ban đang làm việc
+      openCreateBoard((nb) => pickBoard(String(nb.id)));
+      return;
+    }
     S.boardId = Number(val);
     S.colFilters = emptyColFilters();
     S.arcFlt = null;
@@ -12591,10 +12656,9 @@ th { font-weight: 600; }
     $('#appShell').classList.add('hidden');
     $('#contractorWhoOverlay').classList.add('hidden');
     $('#loginScreen').classList.remove('hidden');
-    $('#loginGlassOverlay').classList.add('hidden');
     S.loginBoardId = null;
     renderBrand();
-    renderLoginBoards();
+    showLoginStep('login');
   }
 
   function showApp() {
@@ -15189,25 +15253,7 @@ th { font-weight: 600; }
     };
 
     if (isAdm) {
-      $('#setAddBoard', v).onclick = () => {
-        UI.openConfirm({
-          title: 'Thêm Ban QLDA mới',
-          message: 'Nhập tên Ban QLDA mới:',
-          okText: 'Tạo Ban',
-          withInput: true,
-          required: true,
-          inputLabel: 'Tên Ban QLDA',
-          onConfirm: (name) => {
-            if (DB.boards.some(x => norm(x.name) === norm(name))) return toast('Tên Ban đã tồn tại', 1);
-            DB.boards.push({ id: DB.nextId++, name, departments: clone(DEFAULT_DEPTS), titles: clone(DEFAULT_TITLES), structure: defaultStructureTemplate() });
-            addAudit('Ban QLDA', 'Thêm mới', name);
-            saveDB();
-            renderTopBar();
-            renderSettingsView(v);
-            toast(`Đã thêm Ban QLDA: ${name}`);
-          }
-        });
-      };
+      $('#setAddBoard', v).onclick = () => openCreateBoard(() => { renderTopBar(); renderBrand(); renderSettingsView(v); });
       $$('[data-ren-b]', v).forEach(btn => btn.onclick = () => {
         const bd = boardById(btn.dataset.renB);
         if (!bd) return;
@@ -17466,10 +17512,14 @@ th { font-weight: 600; }
       const a = me.actor;
       if (a.type === 'contractor') { S.realUserType = 'contractor'; S.realUserId = a.contractorId; }
       else { S.realUserType = 'staff'; S.realUserId = a.userId; }
-      S.boardId = Number(a.boardId) || S.boardId;
+      // Admin chính: giữ Ban đã chọn trên máy này (đăng nhập trước, chọn Ban sau)
+      const isAdm = a.type === 'staff' && a.role === 'admin';
+      const wantBid = isAdm && S.cfgBoardId != null ? S.cfgBoardId : null;
+      S.boardId = isAdm ? S.boardId : (Number(a.boardId) || S.boardId);
       saveCfg();
 
       const ok = await loadServerDB();
+      if (ok && wantBid != null && (wantBid === ALL_BOARDS_ID || DB.boards.some(b => Number(b.id) === Number(wantBid)))) { S.boardId = wantBid; saveCfg(); }
       if (!ok) { resetSession(); showLogin(); return; }
 
       if (a.type === 'contractor') {
@@ -17482,6 +17532,7 @@ th { font-weight: 600; }
           return;
         }
       }
+      if (isAdm && currentUser() && S.boardId == null) { $('#appShell').classList.add('hidden'); $('#loginScreen').classList.remove('hidden'); showLoginStep('board'); return; }
       if (currentUser()) showApp(); else { resetSession(); showLogin(); }
     } catch (err) {
       console.error('Lỗi khởi chạy:', err);
@@ -17523,7 +17574,9 @@ th { font-weight: 600; }
       const b = document.createElement('button');
       b.type = 'button'; b.setAttribute('role', 'option'); b.dataset.v = o.value;
       const on = o.value === sel.value; if (on) b.classList.add('on'); b.setAttribute('aria-selected', on ? 'true' : 'false');
-      b.innerHTML = '<i class="bs-ic">' + (i === 0 ? ICA : ICB) + '</i><span class="bs-tx"></span>' + OK;
+      const isNew = o.value === '__new';
+      if (isNew) { b.classList.add('bs-new'); const sp2 = document.createElement('div'); sp2.className = 'bs-sep'; menu.appendChild(sp2); }
+      b.innerHTML = '<i class="bs-ic">' + (isNew ? '+' : i === 0 ? ICA : ICB) + '</i><span class="bs-tx"></span>' + (isNew ? '' : OK);
       b.querySelector('.bs-tx').textContent = o.textContent.trim();
       b.addEventListener('click', () => {
         const changed = sel.value !== o.value;
