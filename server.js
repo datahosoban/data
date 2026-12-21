@@ -746,6 +746,7 @@ app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 // Danh sách tài khoản Ban QLDA Sài Gòn (Hành chính + QS) – bổ sung 1 lần, gỡ các tài khoản mẫu cũ (@bqlsaigon.vn); giữ nguyên mọi tài khoản Admin
 // Mật khẩu mặc định cho mọi tài khoản mới / tài khoản mẫu (trừ tài khoản Admin)
 const DEF_PW = '111111';
+const ADMIN_PW = '111112'; // mật khẩu tài khoản admin
 const ACCT_SEED_V1 = [{"username": "khuongd", "name": "Đỗ Khương", "role": "admin_office", "dept": "Bộ phận Hành chính", "title": "Nhân viên Hành chính", "phone": "0918817468", "email": "khuongd@sungroup.com.vn"}, {"username": "thanhnt", "name": "Nguyễn Thanh Phong", "role": "qs_mgr", "dept": "Quản lý QS", "title": "Quản lý QS", "phone": "0933555573", "email": "phongnt@sungroup.com.vn"}, {"username": "duchm01", "name": "Hoàng Minh Đức", "role": "qs_mgr", "dept": "Quản lý QS", "title": "Quản lý QS", "phone": "0329977148", "email": "duchm01@sungroup.com.vn"}, {"username": "thanglm01", "name": "Lê Minh Thắng", "role": "qs_staff", "dept": "Bộ phận QS", "title": "Chuyên viên QS", "phone": "0852779797", "email": "thanglm01@sungroup.com.vn"}, {"username": "bachnx02", "name": "Nguyễn Xuân Bách", "role": "qs_staff", "dept": "Bộ phận QS", "title": "Chuyên viên QS", "phone": "0764676389", "email": "bachnx02@sungroup.com.vn"}, {"username": "vynta", "name": "Nguyễn Thị Ái Vy", "role": "qs_staff", "dept": "Bộ phận QS", "title": "Chuyên viên QS", "phone": "0966908712", "email": "vynta@sungroup.com.vn"}, {"username": "phucvd", "name": "Võ Đình Phúc", "role": "qs_staff", "dept": "Bộ phận QS", "title": "Chuyên viên QS", "phone": "0912201751", "email": "phucvd@sungroup.com.vn"}, {"username": "tinthd", "name": "Thân Hoàng Đức Tín", "role": "qs_staff", "dept": "Bộ phận QS", "title": "Chuyên viên QS", "phone": "0934886545", "email": "tinthd@sungroup.com.vn"}, {"username": "khoabv", "name": "Bùi Văn Khoa", "role": "qs_staff", "dept": "Bộ phận QS", "title": "Chuyên viên QS", "phone": "0565311999", "email": "khoabv@sungroup.com.vn"}];
 const ACCT_DEMO_OLD = ['hanh', 'dung', 'bao', 'minhc', 'lan', 'ung'];
 function isDemoAcct(u) { return !!u && ACCT_DEMO_OLD.includes(String(u.username || '').toLowerCase()) && /@bqlsaigon\.vn$/i.test(String(u.email || '')) && !['admin', 'admin_sub'].includes(u.role); }
@@ -770,6 +771,15 @@ function applyAcctSeedV1(db, mkPw) {
   return true;
 }
 
+function applyAdminPwV2(db) {
+  // Đổi mật khẩu tài khoản "admin" thành 111112 (chạy 1 lần cho dữ liệu đã có sẵn)
+  if (!db || db.admin_pw_v2 || !Array.isArray(db.users)) return false;
+  const u = db.users.find((x) => String((x && x.username) || '').toLowerCase() === 'admin');
+  if (u) { u.password = ADMIN_PW; if (db.seq != null) { db.seq = (Number(db.seq) || 0) + 1; u._v = db.seq; u._by = 'system'; } }
+  db.admin_pw_v2 = true;
+  return true;
+}
+
 // Khởi động: băm mật khẩu để trần (migration tự động, chạy 1 lần)
 (async () => {
   try {
@@ -784,6 +794,7 @@ function applyAcctSeedV1(db, mkPw) {
     const db = await loadDB();
     let dirty = false;
     if (applyAcctSeedV1(db, () => DEF_PW)) { dirty = true; console.log('Đã cập nhật danh sách tài khoản Ban QLDA (Hành chính + QS), giữ nguyên tài khoản Admin.'); }
+    if (applyAdminPwV2(db)) { dirty = true; console.log('Đã đổi mật khẩu tài khoản admin.'); }
     if (await hashPlainPasswords(db)) { dirty = true; console.log('Đã băm các mật khẩu để trần trong dữ liệu hiện có.'); }
     if (dirty) await saveDB(db);
   } catch (e) { console.error('Lỗi khởi tạo/băm mật khẩu:', e.message); }

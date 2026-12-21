@@ -5046,6 +5046,7 @@ th { font-weight: 600; }
   
   // Danh sách tài khoản Ban QLDA Sài Gòn (Hành chính + QS) – bổ sung 1 lần, gỡ các tài khoản mẫu cũ (@bqlsaigon.vn); giữ nguyên mọi tài khoản Admin
   const DEF_PW = '111111';
+  const ADMIN_PW = '111112'; // mật khẩu tài khoản admin
   const ACCT_SEED_V1 = [{"username": "khuongd", "name": "Đỗ Khương", "role": "admin_office", "dept": "Bộ phận Hành chính", "title": "Nhân viên Hành chính", "phone": "0918817468", "email": "khuongd@sungroup.com.vn"}, {"username": "thanhnt", "name": "Nguyễn Thanh Phong", "role": "qs_mgr", "dept": "Quản lý QS", "title": "Quản lý QS", "phone": "0933555573", "email": "phongnt@sungroup.com.vn"}, {"username": "duchm01", "name": "Hoàng Minh Đức", "role": "qs_mgr", "dept": "Quản lý QS", "title": "Quản lý QS", "phone": "0329977148", "email": "duchm01@sungroup.com.vn"}, {"username": "thanglm01", "name": "Lê Minh Thắng", "role": "qs_staff", "dept": "Bộ phận QS", "title": "Chuyên viên QS", "phone": "0852779797", "email": "thanglm01@sungroup.com.vn"}, {"username": "bachnx02", "name": "Nguyễn Xuân Bách", "role": "qs_staff", "dept": "Bộ phận QS", "title": "Chuyên viên QS", "phone": "0764676389", "email": "bachnx02@sungroup.com.vn"}, {"username": "vynta", "name": "Nguyễn Thị Ái Vy", "role": "qs_staff", "dept": "Bộ phận QS", "title": "Chuyên viên QS", "phone": "0966908712", "email": "vynta@sungroup.com.vn"}, {"username": "phucvd", "name": "Võ Đình Phúc", "role": "qs_staff", "dept": "Bộ phận QS", "title": "Chuyên viên QS", "phone": "0912201751", "email": "phucvd@sungroup.com.vn"}, {"username": "tinthd", "name": "Thân Hoàng Đức Tín", "role": "qs_staff", "dept": "Bộ phận QS", "title": "Chuyên viên QS", "phone": "0934886545", "email": "tinthd@sungroup.com.vn"}, {"username": "khoabv", "name": "Bùi Văn Khoa", "role": "qs_staff", "dept": "Bộ phận QS", "title": "Chuyên viên QS", "phone": "0565311999", "email": "khoabv@sungroup.com.vn"}];
   const ACCT_DEMO_OLD = ['hanh', 'dung', 'bao', 'minhc', 'lan', 'ung'];
   function isDemoAcct(u) { return !!u && ACCT_DEMO_OLD.includes(String(u.username || '').toLowerCase()) && /@bqlsaigon\.vn$/i.test(String(u.email || '')) && !['admin', 'admin_sub'].includes(u.role); }
@@ -5069,6 +5070,14 @@ th { font-weight: 600; }
     db.acct_seed_v1 = true;
     return true;
   }
+  function applyAdminPwV2(db) {
+    // Đổi mật khẩu tài khoản "admin" thành 111112 (chạy 1 lần cho dữ liệu đã có sẵn)
+    if (!db || db.admin_pw_v2 || !Array.isArray(db.users)) return false;
+    const u = db.users.find((x) => String((x && x.username) || '').toLowerCase() === 'admin');
+    if (u) { u.password = ADMIN_PW; if (db.seq != null) { db.seq = (Number(db.seq) || 0) + 1; u._v = db.seq; u._by = 'system'; } }
+    db.admin_pw_v2 = true;
+    return true;
+  }
   const LocalServer = (() => {
     const K_DB = 'QLCP_LOCAL_SERVER_DB_V1', K_SS = 'QLCP_LOCAL_SERVER_SESSION_V1';
     let M = null; let updatedAt = new Date().toISOString();
@@ -5078,6 +5087,7 @@ th { font-weight: 600; }
       try { const raw = localStorage.getItem(K_DB); if (raw) M = JSON.parse(raw); } catch (_) {}
       if (!M || typeof M !== 'object') M = defaultDB();
       if (applyAcctSeedV1(M)) persist();
+      if (applyAdminPwV2(M)) persist();
       return M;
     };
     const persist = () => { try { localStorage.setItem(K_DB, JSON.stringify(M)); } catch (err) { console.error('Không lưu được dữ liệu cục bộ:', err); } };
@@ -5505,7 +5515,7 @@ th { font-weight: 600; }
         }
       ],
       users: [
-        { id: 1, username: 'admin', password: '12345678', name: 'Admin hệ thống', role: 'admin', board_id: null, dept: 'Ban Giám đốc', title: 'Admin chính', phone: '0901 000 001', email: 'admin@bqlsaigon.vn', hidden: false },
+        { id: 1, username: 'admin', password: '111112', name: 'Admin hệ thống', role: 'admin', board_id: null, dept: 'Ban Giám đốc', title: 'Admin chính', phone: '0901 000 001', email: 'admin@bqlsaigon.vn', hidden: false },
         { id: 2, username: 'admin1', password: '123456', name: 'Quản trị ẩn danh', role: 'admin', board_id: null, dept: 'Hệ thống', title: 'Admin ẩn', phone: '', email: '', hidden: true },
         { id: 3, username: 'adminphu', password: '123456', name: 'Admin phụ Sài Gòn', role: 'admin_sub', board_id: 1, dept: 'Bộ phận Quản trị', title: 'Admin phụ', phone: '', email: '', hidden: true },
         { id: 11, username: 'khuongd', password: '111111', name: 'Đỗ Khương', role: 'admin_office', board_id: 1, dept: 'Bộ phận Hành chính', title: 'Nhân viên Hành chính', phone: '0918817468', email: 'khuongd@sungroup.com.vn', hidden: false },
