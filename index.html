@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#17708e">
-<title>Giao nhận hồ sơ – Hành chính (0.8.10 Beta By Khoabv)</title>
+<title>Giao nhận hồ sơ – Hành chính (0.8.75 Beta By Khoabv)</title>
 <style>
 /* ==================== 1. BIẾN GIAO DIỆN & NỀN TỔNG THỂ ==================== */
 :root {
@@ -4856,7 +4856,8 @@ body.dark table.dwg-tbl tr.dwg-fresh td { background: #2a2414; }
   .qt-flow.has-td .qt-par .qt-main > b { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.25; }
 }
 .qt-flow { --gut: 24px; }
-@media (max-width: 760px) { .qt-flow { --gut: 16px; } .qt-col { gap: 16px; } .qt-par .qt-col .qt-stage { flex: 0 0 auto; } }
+.qt-flow.has-gsht { --gut: 34px; }
+@media (max-width: 760px) { .qt-flow { --gut: 16px; } .qt-flow.has-gsht, .qt-flow.has-td { --gut: 22px; } .qt-col { gap: 16px; } .qt-par .qt-col .qt-stage { flex: 0 0 auto; } }
 /* Tổng quan: 8 thẻ trên 1 hàng (máy tính) */
 @media (min-width: 761px) { .ho-stats.ho-stats-main { grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; } }
 @media (max-width: 760px) { .ho-stats-main.has-mine .ho-stat.hs-mine { grid-row: 1 / span 4; } }
@@ -4949,7 +4950,7 @@ th { font-weight: 600; }
 <!-- ==================== MÀN HÌNH ĐĂNG NHẬP ==================== -->
 <div id="loginScreen" class="login">
   <div class="login-top-right">
-    <span class="ver-pill-login" id="loginVerBadge">0.8.10 Beta By Khoabv</span>
+    <span class="ver-pill-login" id="loginVerBadge">0.8.75 Beta By Khoabv</span>
     <select id="loginLangSel" class="top-ctrl" aria-label="Ngôn ngữ">
       <option value="vi">VI – Tiếng Việt</option>
       <option value="en">EN – English</option>
@@ -5014,7 +5015,7 @@ th { font-weight: 600; }
     <nav id="nav"></nav>
     <div class="side-acct" id="sideAcct"></div>
     <div class="side-foot">
-      <span class="small muted" id="sideVerLbl" style="font-weight:500">0.8.10 Beta By Khoabv</span>
+      <span class="small muted" id="sideVerLbl" style="font-weight:500">0.8.75 Beta By Khoabv</span>
       <button type="button" class="theme-tgl" id="themeTglBtn">Tối</button>
     </div>
   </aside>
@@ -5138,7 +5139,7 @@ th { font-weight: 600; }
   'use strict';
 
   // ==================== 1. HẰNG SỐ & TIỆN ÍCH ====================
-  const APP_VERSION = '0.8.10 Beta By Khoabv';
+  const APP_VERSION = '0.8.75 Beta By Khoabv';
   const DB_KEY = 'QLCP_HANDOVER_BETA_03_DB';
   const CFG_KEY = 'QLCP_HANDOVER_BETA_03_CFG';
   const ALL_BOARDS_ID = 0;
@@ -15002,7 +15003,7 @@ th { font-weight: 600; }
         <div class="qt-sum-it ok"><b>${doneCnt}</b><span>Hoàn thành</span></div>
       </div>
 
-      <div class="qt-flow ${(b8 || b9) ? 'has-td' : ''}">
+      <div class="qt-flow ${(b8 || b9) ? 'has-td' : ''} ${(b10 || b11) ? 'has-gsht' : ''}">
         ${qtStage(5, 'Hậu kiểm', null, 'st5', `
           <div class="qt-post">
             <button type="button" class="qt-post-it" data-jump-post="pending_assign"><b>${postPending}</b><span>Chờ BP QS nhận</span></button>
@@ -15125,11 +15126,22 @@ th { font-weight: 600; }
         if (gD) label(g1 + 5, gD.cy + 3.5, 'Thẳng Quản trị', 'start', cLn);
       }
       // 2. Hành chính → Quản lý GSHT (lề trái, rẽ vào từng nhánh)
+      //    Mỗi nhánh một làn riêng (không đi chung trục): ngoài cùng → Hạ tầng, giữa → Xây dựng, trong cùng (cam) → Xây dựng trình Quản trị
       if (n2 && tm && sHT) {
-        const gL = Math.max(3, leftX / (lm ? 3 : 2));
-        if (lm) line([[n2.l, n2.cy], [gL, n2.cy], [gL, lm.cy], [lm.l, lm.cy]], cHT);
-        line([[n2.l, n2.cy], [gL, n2.cy], [gL, tm.cy], [tm.l, tm.cy]], cTm);
-        if (gD) label(gL + 5, gD.cy + 3.5, lm ? (phone ? 'Giao GSHT' : 'Giao GSHT Hạ tầng · Xây dựng') : (phone ? 'Giao HT' : 'Giao Hiện trường'), 'start', cTm);
+        if (lm) {
+          const xA = Math.max(2.5, leftX * 0.2), xB = Math.max(6, leftX * 0.5), xC = Math.max(9, leftX * 0.8);
+          if (n7) line([[lm.l, lm.cy - 6], [xC, lm.cy - 6], [xC, n7.cy - 7], [n7.l, n7.cy - 7]], cMg);
+          line([[n2.l, n2.cy - 6], [xB, n2.cy - 6], [xB, lm.cy + 2], [lm.l, lm.cy + 2]], cHT);
+          line([[n2.l, n2.cy + 6], [xA, n2.cy + 6], [xA, tm.cy], [tm.l, tm.cy]], cTm, { halo: true });
+          if (gD) {
+            label(xB + 5, gD.cy - 3, phone ? 'Giao XD' : 'Giao GSHT Xây dựng', 'start', cHT);
+            label(xB + 5, gD.cy + 9, phone ? 'Giao HT' : 'Giao GSHT Hạ tầng', 'start', cTm);
+          }
+        } else {
+          const gL = Math.max(3, leftX / 2);
+          line([[n2.l, n2.cy], [gL, n2.cy], [gL, tm.cy], [tm.l, tm.cy]], cTm);
+          if (gD) label(gL + 5, gD.cy + 3.5, phone ? 'Giao HT' : 'Giao Hiện trường', 'start', cTm);
+        }
       }
       // 3. Hành chính → Quản lý QS / Quản lý Trắc đạc
       if (rowTD) {
@@ -15143,13 +15155,20 @@ th { font-weight: 600; }
         }
       } else if (n2 && n6 && sQS) {
         const mR = W - sQS.r;
-        const gR = Math.min(W - 3, sQS.r + mR * (n9 ? 0.68 : 0.5));
-        if (n9) line([[n2.r, n2.cy], [gR, n2.cy], [gR, n9.cy + 4], [n9.r, n9.cy + 4]], cTD);
-        line([[n2.r, n2.cy], [gR, n2.cy], [gR, n6.cy], [n6.r, n6.cy]], cQS);
-        if (gD) label(gR - 5, gD.cy + 3.5, n9 ? (phone ? 'Giao QS · TĐ' : 'Giao Bộ phận QS · Trắc đạc') : (phone ? 'Giao QS' : 'Giao Bộ phận QS'), 'end', cQS);
-        if (n9 && n7) {
-          const gR2 = Math.min(W - 4, sQS.r + mR * 0.3);
-          line([[n9.r, n9.cy - 5], [gR2, n9.cy - 5], [gR2, n7.cy + 9], [n7.r, n7.cy + 9]], cMg, { halo: true });
+        if (n9) {
+          // Mỗi đường một làn: ngoài cùng → QS, giữa → Trắc đạc, trong cùng (cam) → Trắc đạc trình Quản trị
+          const xA = Math.min(W - 2.5, sQS.r + mR * 0.8), xB = Math.min(W - 6, sQS.r + mR * 0.5), xC = Math.min(W - 9, sQS.r + mR * 0.2);
+          if (n7) line([[n9.r, n9.cy - 6], [xC, n9.cy - 6], [xC, n7.cy - 7], [n7.r, n7.cy - 7]], cMg);
+          line([[n2.r, n2.cy - 6], [xB, n2.cy - 6], [xB, n9.cy + 2], [n9.r, n9.cy + 2]], cTD);
+          line([[n2.r, n2.cy + 6], [xA, n2.cy + 6], [xA, n6.cy], [n6.r, n6.cy]], cQS, { halo: true });
+          if (gD) {
+            label(xB - 5, gD.cy - 3, phone ? 'Giao TĐ' : 'Giao Trắc đạc', 'end', cTD);
+            label(xB - 5, gD.cy + 9, phone ? 'Giao QS' : 'Giao Bộ phận QS', 'end', cQS);
+          }
+        } else {
+          const gR = Math.min(W - 3, sQS.r + mR * 0.5);
+          line([[n2.r, n2.cy], [gR, n2.cy], [gR, n6.cy], [n6.r, n6.cy]], cQS);
+          if (gD) label(gR - 5, gD.cy + 3.5, phone ? 'Giao QS' : 'Giao Bộ phận QS', 'end', cQS);
         }
       }
       // 4. Trình Quản trị
@@ -15157,10 +15176,6 @@ th { font-weight: 600; }
         const x1 = Math.min(tm.l + 12, n7.l - 10);
         line([[x1, tm.t], [x1, n7.cy], [n7.l, n7.cy]], cMg);
         if (gU) label(x1 + 5, gU.cy + 3.5, 'Trình Quản trị', 'start', cMg);
-      }
-      if (lm && n7 && sHT) {
-        const gL2 = Math.max(4, leftX * 0.72);
-        line([[lm.l, lm.cy - 5], [gL2, lm.cy - 5], [gL2, n7.cy + 9], [n7.l, n7.cy + 9]], cMg, { halo: true });
       }
       if (n6 && n7) {
         if (rowTD) {
