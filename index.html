@@ -5086,6 +5086,8 @@ th { font-weight: 600; }
       if (M) return M;
       try { const raw = localStorage.getItem(K_DB); if (raw) M = JSON.parse(raw); } catch (_) {}
       if (!M || typeof M !== 'object') M = defaultDB();
+      // Dữ liệu cũ / mặc định chưa có các mục mới (Đấu thầu, TQT, Tổng thầu, Bản vẽ phát hành) → tạo sẵn, tránh báo nhầm "Máy chủ chưa lưu mục…"
+      ['packages', 'settlements', 'gencons', 'drawings'].forEach((k) => { if (!Array.isArray(M[k])) M[k] = []; });
       if (applyAcctSeedV1(M)) persist();
       if (applyAdminPwV2(M)) persist();
       return M;
