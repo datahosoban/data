@@ -1032,7 +1032,7 @@ body.dark .top-board .tb-chev { color: #a5b4fc; }
   flex-wrap: wrap;
   margin-bottom: 14px;
 }
-.ho-title { font-size: 21px; font-weight: 600; color: var(--ink); line-height: 1.25; }
+.ho-title { font-size: 21px; font-weight: 600; color: var(--ink); line-height: 1.25; text-transform: capitalize; }
 .ho-sub { font-size: 12.8px; color: var(--ink3); margin-top: 3px; line-height: 1.45; }
 .ho-head-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
@@ -17647,7 +17647,6 @@ th { font-weight: 600; }
           <div class="set-card staff-card ct-sec ${secOpen('staff') ? 'open' : ''}" data-sec="staff">
             <div class="set-head ct-sec-head" role="button" tabindex="0" aria-expanded="${secOpen('staff')}" title="Bấm để xem / thu gọn">
               <h3><i class="ct-caret" aria-hidden="true">▸</i>Thông tin liên hệ Ban Quản lý (${filtStaff.length})</h3>
-              <span class="pill info">Chỉ xem · Lấy từ tài khoản</span>
             </div>
             <div class="ct-sec-body">
             <div class="set-tbl-wrap ct-wrap" style="max-height:48vh">
@@ -17689,7 +17688,6 @@ th { font-weight: 600; }
           <div class="set-card ctr-card ct-sec ${secOpen('contractor') ? 'open' : ''}" data-sec="contractor">
             <div class="set-head ct-sec-head" role="button" tabindex="0" aria-expanded="${secOpen('contractor')}" title="Bấm để xem / thu gọn">
               <h3><i class="ct-caret" aria-hidden="true">▸</i>Thông tin liên hệ Nhà thầu (${filtCtrs.length})</h3>
-              <span class="pill teal">${isCtr ? 'Chỉ xem đơn vị mình · Lấy từ tài khoản' : 'Chỉ xem tất cả Nhà thầu · Lấy từ tài khoản'}</span>
             </div>
             <div class="ct-sec-body">
             ${filtCtrs.length ? filtCtrs.map(({ ctr, people }) => `
