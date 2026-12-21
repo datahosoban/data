@@ -4806,6 +4806,30 @@ body.dark table.dwg-tbl tr.dwg-fresh td { background: #2a2414; }
   table.dwg-tbl tbody tr:not(.np-row) td { display: block; }
 }
 
+/* ===== NGƯỜI PHỤ TRÁCH KHÂU QUY TRÌNH: hiện đủ tên, bấm xem thông tin ===== */
+.qt-sub .qt-ppl { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 4px; white-space: normal; overflow: visible; padding: 1px 4px; cursor: pointer; border-radius: 6px; max-width: 100%; min-width: 0; }
+.qt-sub .qt-ppl.multi { flex: 1 1 100%; }
+.qt-sub .qt-ppl:hover, .qt-sub .qt-ppl:focus-visible { background: var(--brand-l); outline: none; }
+.qt-ppl i { font-style: normal; margin-right: 2px; }
+.qt-sub .qt-ppl .ppl-n { display: inline; white-space: nowrap; color: var(--ink2); font-weight: 500; overflow: visible; min-width: auto; }
+.ms-it .ms-sub { display: block; font-style: normal; font-size: 11.2px; font-weight: 400; color: var(--ink3); }
+.ppl-sel { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.ppl-sel:empty { display: none; }
+.ppl-sel-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-2); font-size: 13px; }
+.ppl-sel-i { flex: 0 0 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 600; color: #fff; background: var(--brand); }
+.ppl-sel-bd { flex: 1; min-width: 0; }
+.ppl-sel-bd .small { font-size: 11.4px; }
+.ppl-cards { display: flex; flex-direction: column; gap: 8px; }
+.ppl-card { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.ppl-av { flex: 0 0 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 13px; font-weight: 600; background: linear-gradient(135deg, #13547a 0%, #2a8c96 55%, #80d0c7 100%); }
+.ppl-bd { flex: 1; min-width: 0; }
+.ppl-nm b { font-size: 14px; font-weight: 600; }
+.ppl-un { font-size: 12px; color: var(--ink3); }
+.ppl-mt { font-size: 12.4px; color: var(--ink2); margin-top: 2px; }
+.ppl-ct { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin-top: 5px; font-size: 12.4px; }
+.ppl-ct a { color: var(--brand); text-decoration: none; }
+.ppl-ct a:hover { text-decoration: underline; }
+
 /* ===== MENU CHỌN BAN QLDA (thay danh sách mặc định của trình duyệt, đồng bộ giao diện) ===== */
 .bs-menu button.bs-new { color: var(--brand); }
 .bs-menu button.bs-new .bs-ic { font-size: 18px; font-weight: 500; font-style: normal; border: 1px dashed #8fd8cf; background: transparent; }
@@ -14538,13 +14562,36 @@ th { font-weight: 600; }
       const arr = Array.from(new Set([nd.approver, ...(nd.members || [])].filter(Boolean)));
       return arr;
     };
+    // Thông tin 1 người phụ trách (lấy từ tài khoản nội bộ cùng tên, ưu tiên Ban đang xem)
+    const pplInfo = (name) => {
+      const k = norm(name);
+      const cand = DB.users.filter(x => norm(x.name) === k && !isAdminRole(x.role));
+      return cand.find(x => Number(x.board_id) === Number(board.id)) || cand[0] || null;
+    };
+    const pplSub = (x) => x ? [x.title || roleLabel(x.role), x.phone].filter(Boolean).join(' · ') : 'Chưa có tài khoản';
     const qtPeople = (nd) => {
       const ppl = nodePeople(nd);
       if (!ppl.length) return '<span class="qt-sub-it">👤 Chưa gán</span>';
-      const shown = ppl.slice(0, 3);
-      const more = ppl.length - shown.length;
-      const full = ppl.join(', ');
-      return `<span class="qt-sub-it qt-ppl" title="${esc(full)}"><i>👤</i><span class="ppl-full">${shown.map(n => esc(n)).join(', ')}</span>${more > 0 ? `<em class="ppl-full">+${more}</em>` : ''}<span class="ppl-short">${esc(ppl[0])}</span>${ppl.length > 1 ? `<em class="ppl-short">+${ppl.length - 1}</em>` : ''}</span>`;
+      return `<span class="qt-sub-it qt-ppl ${ppl.length > 1 ? 'multi' : ''}" role="button" tabindex="0" data-ppl-nd="${esc(nd.id)}" title="Xem thông tin ${ppl.length} người phụ trách">${ppl.map((n, i) => `<span class="ppl-n">${i === 0 ? '<i>👤</i>' : ''}${esc(n)}${i < ppl.length - 1 ? ',' : ''}</span>`).join('')}</span>`;
+    };
+    // Cửa sổ thông tin những người phụ trách 1 khâu
+    const openPplModal = (nd) => {
+      const ppl = nodePeople(nd);
+      UI.openModal(`Người phụ trách · ${nd.id} ${nd.name} (${ppl.length})`, `
+        <div class="ppl-cards">${ppl.map(n => {
+          const x = pplInfo(n);
+          const ini = String(n).trim().split(/\s+/).slice(-2).map(w => w[0] || '').join('').toUpperCase();
+          return `<div class="ppl-card">
+            <span class="ppl-av">${esc(ini)}</span>
+            <div class="ppl-bd">
+              <div class="ppl-nm"><b>${esc(n)}</b>${x ? ` <span class="ppl-un">@${esc(x.username)}</span>` : ''}</div>
+              <div class="ppl-mt">${x ? esc([x.title || roleLabel(x.role), x.dept].filter(Boolean).join(' · ')) : 'Chưa có tài khoản trong hệ thống'}</div>
+              ${x ? `<div class="ppl-ct">${x.phone ? `<a href="tel:${esc(String(x.phone).replace(/\s+/g, ''))}">📞 ${esc(x.phone)}</a>` : ''}${x.email ? `<a href="mailto:${esc(x.email)}">✉ ${esc(x.email)}</a>` : ''}${presHtml(['u:' + x.id], x.status === 'locked' ? 'locked' : '')}</div>` : ''}
+            </div>
+          </div>`;
+        }).join('') || '<div class="small muted">Chưa gán người phụ trách</div>'}</div>
+        ${canEditSt ? `<div class="form-acts"><button type="button" class="btn primary" id="pplEdit">Chọn người phụ trách</button></div>` : ''}`);
+      const ed = $('#pplEdit'); if (ed) ed.onclick = () => { UI.closeModal(); openNodeModal(nd); };
     };
     const qtNode = (nd) => {
       if (!nd) return '';
@@ -14797,6 +14844,11 @@ th { font-weight: 600; }
       };
     };
     $$('[data-ctr-list]', v).forEach(b => b.onclick = (e) => { e.stopPropagation(); openCtrModal(); });
+    $$('[data-ppl-nd]', v).forEach(b => {
+      const go = (e) => { e.stopPropagation(); e.preventDefault(); const nd = nodes.find(x => x.id === b.dataset.pplNd); if (nd) openPplModal(nd); };
+      b.onclick = go;
+      b.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') go(e); };
+    });
 
     if (canEditSt) {
       $('#stAddNode', v).onclick = () => openNodeModal(null);
@@ -14815,9 +14867,10 @@ th { font-weight: 600; }
           <label class="fld"><span>Mã bước <span class="req">*</span></span><input name="id" ${ex ? 'readonly' : 'required'} value="${esc(ex ? ex.id : 'B' + (nodes.length + 1))}"></label>
           <label class="fld"><span>Số ngày SLA</span><input name="sla" type="number" min="0" max="60" value="${Number(ex ? ex.sla : 1)}" ${isB1 ? 'disabled' : ''}></label>
           <label class="fld full"><span>Tên bộ phận <span class="req">*</span></span><input name="name" required value="${esc(ex ? ex.name : '')}"></label>
-          ${isB1 ? '' : `<div class="fld full"><span>Người phụ trách hiển thị trên sơ đồ</span>
+          ${isB1 ? '' : `<div class="fld full"><span>Người phụ trách hiển thị trên sơ đồ (chọn được nhiều người)</span>
             <button type="button" class="ms-field" id="ndMsBtn" aria-haspopup="dialog"><span class="ms-val" id="ndMsVal"></span><span class="ms-caret">▾</span></button>
             <div id="ndMsHidden" hidden></div>
+            <div class="ppl-sel" id="ndMsInfo"></div>
           </div>`}
           <label class="fld full"><span>Mô tả nhiệm vụ</span><input name="note" value="${esc(ex ? (ex.note || '') : '')}"></label>
           <div class="form-acts">
@@ -14836,6 +14889,15 @@ th { font-weight: 600; }
           ? selPeople.slice(0, 4).map(n => `<span class="ms-chip">${esc(n)}</span>`).join('') + (selPeople.length > 4 ? `<span class="ms-chip more">+${selPeople.length - 4}</span>` : '')
           : '<span class="ms-ph">— Bấm để chọn người —</span>';
         $('#ndMsHidden').innerHTML = selPeople.map(n => `<input type="hidden" name="mem" value="${esc(n)}">`).join('');
+        const info = $('#ndMsInfo');
+        if (info) {
+          info.innerHTML = selPeople.map((n, i) => { const x = pplInfo(n); return `<div class="ppl-sel-row">
+              <span class="ppl-sel-i">${i + 1}</span>
+              <div class="ppl-sel-bd"><b>${esc(n)}</b>${i === 0 ? ' <span class="pill neutral">Chính</span>' : ''}<div class="small muted">${esc(pplSub(x))}${x && x.email ? ' · ' + esc(x.email) : ''}</div></div>
+              <button type="button" class="pill-x" data-ms-rm="${esc(n)}" title="Bỏ chọn">×</button>
+            </div>`; }).join('');
+          info.querySelectorAll('[data-ms-rm]').forEach(bt => bt.onclick = () => { selPeople = selPeople.filter(x => x !== bt.dataset.msRm); renderMsField(); });
+        }
       };
       const closeMs = () => {
         ['msPop', 'msBack'].forEach(id => { const el = document.getElementById(id); if (el && el.parentNode) el.parentNode.removeChild(el); });
@@ -14861,7 +14923,7 @@ th { font-weight: 600; }
         const draw = () => {
           const k = norm(q.value || '');
           const items = allPeople.filter(n => !k || norm(n).includes(k));
-          list.innerHTML = items.length ? items.map(n => `<label class="ms-it ${selPeople.includes(n) ? 'on' : ''}"><input type="checkbox" value="${esc(n)}" ${selPeople.includes(n) ? 'checked' : ''}><span>${esc(n)}</span></label>`).join('') : '<div class="ms-empty">Không tìm thấy</div>';
+          list.innerHTML = items.length ? items.map(n => `<label class="ms-it ${selPeople.includes(n) ? 'on' : ''}"><input type="checkbox" value="${esc(n)}" ${selPeople.includes(n) ? 'checked' : ''}><span>${esc(n)}<em class="ms-sub">${esc(pplSub(pplInfo(n)))}</em></span></label>`).join('') : '<div class="ms-empty">Không tìm thấy</div>';
           pop.querySelector('.pk-cnt').textContent = `Đã chọn ${selPeople.length}`;
           list.querySelectorAll('input').forEach(cb => cb.onchange = () => {
             if (cb.checked) { if (!selPeople.includes(cb.value)) selPeople.push(cb.value); }
