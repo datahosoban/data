@@ -5102,7 +5102,7 @@ th { font-weight: 600; }
       const m = String(opts.method || 'GET').toUpperCase();
       let b = {}; if (typeof opts.body === 'string') { try { b = JSON.parse(opts.body); } catch (_) {} }
       const D = db(); const s = getS();
-      if (path === '/api/public/boards') return J(200, { boards: cp(D.boards || []) });
+      if (path === '/api/public/boards') return J(200, { boards: [] }); // danh sách Ban chỉ hiện sau khi đăng nhập
       if (path === '/api/me') return J(200, s ? { authed: true, actor: s } : { authed: false });
       if (path === '/api/login') {
         if (b.tab === 'contractor') {
@@ -5110,7 +5110,8 @@ th { font-weight: 600; }
           if (!c) return J(401, { error: 'bad_login', message: 'Sai tên đăng nhập hoặc mật khẩu.' });
           if (c.status && c.status !== 'active') return J(403, { error: 'locked', message: 'Tài khoản Nhà thầu đang bị khóa / chưa kích hoạt.' });
           setS({ type: 'contractor', contractorId: c.id, boardId: c.board_id, actorId: null });
-          return J(200, { contractor: cp(c) });
+          const cb = (D.boards || []).find(x => Number(x.id) === Number(c.board_id));
+          return J(200, { contractor: cp(c), board: cb ? { id: cb.id, name: cb.name } : null });
         }
         const u = (D.users || []).find(x => eqi(x.username, b.username) && x.password === b.password && (x.role === 'admin' || b.boardId == null || Number(x.board_id) === Number(b.boardId)));
         if (!u) return J(401, { error: 'bad_login', message: 'Sai tên đăng nhập hoặc mật khẩu.' });
@@ -7615,35 +7616,58 @@ th { font-weight: 600; }
     if (box) box.style.display = 'none';
   }
 
-  // Bước 2 (chỉ Admin chính – được làm việc ở nhiều Ban): chọn Ban QLDA hoặc tạo Ban mới ngay tại đây
+  // Bước 2 – sau khi đăng nhập thành công: mọi tài khoản chọn Ban QLDA được phép vào làm việc
+  //   Admin chính: mọi Ban + "Tất cả" + Tạo Ban mới · tài khoản khác / Nhà thầu: Ban của mình
+  function loginBoardsFor() {
+    if (S.loginCtr) return S.loginCtrBoard ? [S.loginCtrBoard] : [];
+    const u = currentUser();
+    if (!u) return [];
+    if (u.role === 'admin') return DB.boards.slice();
+    const own = DB.boards.filter(x => Number(x.id) === Number(u.board_id));
+    return own.length ? own : (u.board_id != null ? [{ id: Number(u.board_id), name: boardName(u.board_id) }] : []);
+  }
   function renderLoginBoards() {
     const grid = $('#loginBoardGrid');
     if (!grid) return;
-    const u = currentUser();
+    const ctr = S.loginCtr;
+    const u = ctr || currentUser();
+    const isAdm = !ctr && !!u && u.role === 'admin';
     const who = $('#loginWho');
-    if (who) who.innerHTML = u ? `Xin chào <b>${esc(u.name || u.username)}</b> · chọn Ban QLDA để vào làm việc` : '';
+    if (who) who.innerHTML = u ? `Xin chào <b>${esc(ctr ? (ctr.company || ctr.name || ctr.username) : (u.name || u.username))}</b> · chọn Ban QLDA để vào làm việc` : '';
+    const boards = loginBoardsFor();
     const recN = (bid) => DB.records.filter(r => bid == null || Number(r.board_id) === Number(bid)).length;
-    grid.innerHTML = DB.boards.map(b => `<button type="button" class="board-card" data-lbid="${b.id}">
-        <span class="bc-name">${esc(b.name)}</span>
-        <span class="bc-meta">${recN(b.id)} Hồ sơ đang theo dõi</span>
+    grid.innerHTML = boards.map(x => `<button type="button" class="board-card" data-lbid="${x.id}">
+        <span class="bc-name">${esc(x.name)}</span>
+        <span class="bc-meta">${ctr ? 'Ban QLDA của công ty bạn' : `${recN(x.id)} Hồ sơ đang theo dõi`}</span>
       </button>`).join('')
-      + (DB.boards.length > 1 ? `<button type="button" class="board-card all-card" data-lbid="${ALL_BOARDS_ID}">
-        <span class="bc-name">Tất cả Ban QLDA (${DB.boards.length})</span>
+      + (isAdm && boards.length > 1 ? `<button type="button" class="board-card all-card" data-lbid="${ALL_BOARDS_ID}">
+        <span class="bc-name">Tất cả Ban QLDA (${boards.length})</span>
         <span class="bc-meta">${recN(null)} Hồ sơ · xem tổng hợp</span>
       </button>` : '')
-      + (u && u.role === 'admin' ? `<button type="button" class="board-card add-card" id="loginAddBoard" title="Tạo Ban QLDA mới">
+      + (isAdm ? `<button type="button" class="board-card add-card" id="loginAddBoard" title="Tạo Ban QLDA mới">
         <span class="bc-plus">+</span>
         <span class="bc-name">Tạo Ban QLDA mới</span>
         <span class="bc-meta">Tạo xong vào làm việc ngay</span>
-      </button>` : '');
+      </button>` : '')
+      + (!boards.length && !isAdm ? '<div class="login-who">Tài khoản chưa được gán Ban QLDA – vui lòng liên hệ Admin.</div>' : '');
     $$('[data-lbid]', grid).forEach(btn => btn.onclick = () => enterBoard(Number(btn.dataset.lbid)));
     const ab = $('#loginAddBoard', grid);
     if (ab) ab.onclick = () => openCreateBoard((nb) => enterBoard(Number(nb.id)));
   }
   function enterBoard(bid) {
+    const ctr = S.loginCtr;
     S.boardId = bid;
     S.colFilters = emptyColFilters();
     saveCfg();
+    if (ctr) {
+      // Nhà thầu: chọn Ban xong → hỏi "ai là người đăng nhập"
+      S.loginCtr = null; S.loginCtrBoard = null;
+      $('#loginScreen').classList.remove('step-board');
+      $('#loginScreen').classList.add('step-login');
+      $('#loginGlassOverlay').classList.add('hidden');
+      openContractorWhoModal(ctr, { isSwitch: false, onCancel: () => { serverLogout(); resetSession(); showLogin(); } });
+      return;
+    }
     $('#loginScreen').classList.remove('step-board');
     showApp();
   }
@@ -7699,7 +7723,7 @@ th { font-weight: 600; }
   });
 
   // Bước chọn Ban: quay lại đăng nhập tài khoản khác
-  $('#loginRelogin').onclick = async () => { await serverLogout(); resetSession(); showLogin(); };
+  $('#loginRelogin').onclick = async () => { S.loginCtr = null; S.loginCtrBoard = null; await serverLogout(); resetSession(); showLogin(); };
 
   $('#loginForm').onsubmit = async (e) => {
     e.preventDefault();
@@ -7724,11 +7748,11 @@ th { font-weight: 600; }
         saveCfg();
         DB.contractors = [ctr]; // để hộp "ai đăng nhập" có danh sách người
         serverReady = true; // cho phép lưu (vd: thêm người đăng ký) ngay cả trước khi chọn người
-        $('#loginGlassOverlay').classList.add('hidden');
-        openContractorWhoModal(ctr, {
-          isSwitch: false,
-          onCancel: () => { serverLogout(); resetSession(); showLogin(); }
-        });
+        // Đăng nhập thành công → hiện Ban QLDA của Nhà thầu để chọn, rồi mới hỏi người đăng nhập
+        S.loginCtr = ctr;
+        S.loginCtrBoard = r.board ? { id: Number(r.board.id), name: r.board.name } : { id: Number(ctr.board_id), name: boardName(ctr.board_id) };
+        if (r.board && !DB.boards.some(x => Number(x.id) === Number(r.board.id))) DB.boards.push({ id: Number(r.board.id), name: r.board.name });
+        showLoginStep('board');
         return;
       }
 
@@ -7744,10 +7768,8 @@ th { font-weight: 600; }
       S.route = '#/handover';
       saveCfg();
       await loadServerDB();
-      // Admin chính làm việc được ở mọi Ban → chọn Ban (hoặc tạo Ban mới); tài khoản khác vào thẳng Ban của mình
-      if (usr.role === 'admin') { showLoginStep('board'); return; }
-      $('#loginGlassOverlay').classList.add('hidden');
-      showApp();
+      // Đăng nhập thành công → hiện các Ban QLDA tài khoản được vào (Admin: mọi Ban + tạo Ban mới) để chọn
+      showLoginStep('board');
     } catch (err) {
       $('#loginErr').textContent = (err && err.message) ? err.message : 'Đăng nhập không thành công.';
     } finally {
@@ -12657,6 +12679,7 @@ th { font-weight: 600; }
     $('#contractorWhoOverlay').classList.add('hidden');
     $('#loginScreen').classList.remove('hidden');
     S.loginBoardId = null;
+    S.loginCtr = null; S.loginCtrBoard = null;
     renderBrand();
     showLoginStep('login');
   }

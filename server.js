@@ -564,11 +564,8 @@ async function mergeDB(full, sub, actor, ctx) {
 app.use('/api', async (req, res, next) => { try { await store.init(); next(); } catch (e) { res.status(503).json({ error: e.message }); } });
 const jsonBody = express.json({ limit: '50mb' });
 
-// --- Công khai: danh sách Ban cho màn đăng nhập (không có dữ liệu người dùng) ---
-app.get('/api/public/boards', async (req, res) => {
-  try { const db = await loadDB(); res.json({ boards: db.boards.map((b) => ({ id: b.id, name: b.name, structure: b.structure, departments: b.departments, titles: b.titles })) }); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
+// --- Công khai: chỉ để trình duyệt nhận biết có máy chủ API. Danh sách Ban chỉ hiện SAU khi đăng nhập ---
+app.get('/api/public/boards', (req, res) => { res.json({ boards: [] }); });
 
 // --- Đăng nhập ---
 app.post('/api/login', jsonBody, async (req, res) => {
@@ -583,18 +580,20 @@ app.post('/api/login', jsonBody, async (req, res) => {
         return res.status(401).json({ error: asStaff ? 'staff_tab' : 'bad', message: asStaff ? 'Đây là tài khoản nội bộ Ban QLDA. Vui lòng chuyển sang tab "Nhân sự Ban".' : 'Tên đăng nhập hoặc mật khẩu Nhà thầu không đúng.' });
       }
       if (c.status === 'locked') return res.status(403).json({ error: 'locked', message: 'Tài khoản tổng của Nhà thầu này đang bị tạm khóa.' });
-      if (Number(c.board_id) !== Number(boardId)) return res.status(403).json({ error: 'board', message: `Tài khoản "@${c.username}" không thuộc Ban QLDA đã chọn.` });
+      if (boardId != null && boardId !== '' && Number(c.board_id) !== Number(boardId)) return res.status(403).json({ error: 'board', message: `Tài khoản "@${c.username}" không thuộc Ban QLDA đã chọn.` });
       await newSession(res, { type: 'contractor', contractorId: c.id, boardId: Number(c.board_id), actorId: null });
       await presTouch({ type: 'contractor', contractorId: c.id }, true);
-      return res.json({ ok: true, needActor: true, contractor: stripPwUser(c) });
+      const cb = db.boards.find((b) => Number(b.id) === Number(c.board_id));
+      return res.json({ ok: true, needActor: true, contractor: stripPwUser(c), board: cb ? { id: cb.id, name: cb.name } : null });
     }
     const u = db.users.find((x) => lc(x.username) === uname);
     if (!u || !(await bcrypt.compare(String(password || ''), String(u.password || '')))) {
       const asCtr = db.contractors.some((c) => lc(c.username) === uname);
       return res.status(401).json({ error: asCtr ? 'ctr_tab' : 'bad', message: asCtr ? 'Đây là tài khoản Nhà thầu độc lập. Vui lòng chuyển sang tab "Nhà thầu (Độc lập)".' : 'Tên đăng nhập hoặc mật khẩu không đúng.' });
     }
-    if (u.role !== 'admin' && Number(u.board_id) !== Number(boardId)) return res.status(403).json({ error: 'board', message: `Tài khoản "@${u.username}" không thuộc Ban QLDA đã chọn.` });
-    const boardScope = u.role === 'admin' ? Number(boardId) : Number(u.board_id);
+    if (u.role !== 'admin' && boardId != null && boardId !== '' && Number(u.board_id) !== Number(boardId)) return res.status(403).json({ error: 'board', message: `Tài khoản "@${u.username}" không thuộc Ban QLDA đã chọn.` });
+    // Đăng nhập trước, chọn Ban sau: Admin chính xem được mọi Ban; tài khoản khác gắn với Ban của mình
+    const boardScope = u.role === 'admin' ? (Number(boardId) || Number((db.boards[0] || {}).id) || null) : Number(u.board_id);
     await newSession(res, { type: 'staff', userId: u.id, role: u.role, boardId: boardScope });
     await presTouch({ type: 'staff', userId: u.id }, true);
     return res.json({ ok: true, needActor: false, user: stripPwUser(u) });
