@@ -780,6 +780,42 @@ function applyAdminPwV2(db) {
   return true;
 }
 
+// Luôn có tài khoản Admin chính + ít nhất 1 Ban QLDA (cơ sở dữ liệu mới / trống vẫn đăng nhập được bằng admin)
+function ensureAdmins(db) {
+  if (!db || !Array.isArray(db.users)) return false;
+  let changed = false;
+  const lcu = (x) => String((x && x.username) || '').toLowerCase();
+  const used = new Set();
+  Object.keys(db).forEach((k) => { if (Array.isArray(db[k])) db[k].forEach((x) => { if (x && x.id != null) used.add(k + ':' + Number(x.id)); }); });
+  const nextFree = (coll, want) => {
+    if (want != null && !used.has(coll + ':' + want)) { used.add(coll + ':' + want); return want; }
+    let n = Math.max(Number(db.nextId) || 0, maxIdOf(db) + 1, 1000);
+    while (used.has(coll + ':' + n)) n++;
+    used.add(coll + ':' + n); db.nextId = n + 1; return n;
+  };
+  const bump = (o) => { if (db.seq != null) { db.seq = (Number(db.seq) || 0) + 1; o._v = db.seq; o._by = 'system'; } return o; };
+  if (!Array.isArray(db.boards)) db.boards = [];
+  if (!db.boards.length) {
+    db.boards.push(bump({ id: nextFree('boards', 1), name: 'Ban QLDA Sài Gòn' })); // phòng ban, chức danh, quy trình: trình duyệt tự bổ sung mặc định
+    changed = true;
+  }
+  if (!db.users.some((u) => lcu(u) === 'admin')) {
+    db.users.unshift(bump({ id: nextFree('users', 1), username: 'admin', password: ADMIN_PW, name: 'Admin hệ thống', role: 'admin', board_id: null, dept: 'Ban Giám đốc', title: 'Admin chính', phone: '', email: '', hidden: true, status: 'active' }));
+    changed = true;
+  }
+  if (!db.deletedAdmin1 && !db.users.some((u) => lcu(u) === 'admin1')) {
+    db.users.push(bump({ id: nextFree('users', 2), username: 'admin1', password: '123456', name: 'Quản trị ẩn danh', role: 'admin', board_id: null, dept: 'Hệ thống', title: 'Admin ẩn', phone: '', email: '', hidden: true, status: 'active' }));
+    changed = true;
+  }
+  // Khôi phục khẩn cấp: đặt biến môi trường ADMIN_PASSWORD trên Railway → mật khẩu admin được đặt lại mỗi lần khởi động
+  const envPw = process.env.ADMIN_PASSWORD;
+  if (envPw && String(envPw).length >= 6) {
+    const a = db.users.find((u) => lcu(u) === 'admin');
+    if (a) { a.password = String(envPw); a.role = 'admin'; a.status = 'active'; bump(a); changed = true; }
+  }
+  return changed;
+}
+
 // Khởi động: băm mật khẩu để trần (migration tự động, chạy 1 lần)
 (async () => {
   try {
@@ -795,6 +831,7 @@ function applyAdminPwV2(db) {
     let dirty = false;
     if (applyAcctSeedV1(db, () => DEF_PW)) { dirty = true; console.log('Đã cập nhật danh sách tài khoản Ban QLDA (Hành chính + QS), giữ nguyên tài khoản Admin.'); }
     if (applyAdminPwV2(db)) { dirty = true; console.log('Đã đổi mật khẩu tài khoản admin.'); }
+    if (ensureAdmins(db)) { dirty = true; console.log('Đã tạo / khôi phục tài khoản Admin chính (admin).'); }
     if (await hashPlainPasswords(db)) { dirty = true; console.log('Đã băm các mật khẩu để trần trong dữ liệu hiện có.'); }
     if (dirty) await saveDB(db);
   } catch (e) { console.error('Lỗi khởi tạo/băm mật khẩu:', e.message); }
