@@ -225,6 +225,14 @@ textarea { resize: vertical; min-height: 60px; }
 }
 
 /* ==================== 3. MÀN HÌNH ĐĂNG NHẬP ĐA BAN & KÍNH MỜ ==================== */
+.boot-load { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; background: linear-gradient(15deg, #13547a 0%, #80d0c7 100%); transition: opacity .28s ease; }
+.boot-load.out { opacity: 0; pointer-events: none; }
+.boot-card { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 26px 34px; border-radius: 20px; background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .28); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #fff; text-align: center; box-shadow: 0 18px 50px rgba(8, 40, 60, .25); }
+.boot-card b { font-size: 15.5px; font-weight: 600; letter-spacing: .1px; }
+.boot-card small { font-size: 12px; opacity: .82; }
+.boot-spin { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .35); border-top-color: #fff; animation: bootSpin .8s linear infinite; }
+@keyframes bootSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .boot-spin { animation-duration: 2.4s; } }
 .login {
   min-height: 100vh;
   display: grid;
@@ -5171,6 +5179,15 @@ th { font-weight: 600; }
 </style>
 </head>
 <body>
+<!-- Màn hình chờ khi mở / tải lại trang: che màn đăng nhập & chọn Ban cho tới khi biết đã đăng nhập hay chưa -->
+<div id="bootLoad" class="boot-load" role="status" aria-live="polite">
+  <div class="boot-card">
+    <span class="boot-spin" aria-hidden="true"></span>
+    <b id="bootMsg">Đang kiểm tra đăng nhập…</b>
+    <small>Giao nhận Hồ sơ – Hệ thống Ban QLDA</small>
+  </div>
+</div>
+<script>setTimeout(function () { var b = document.getElementById('bootLoad'); if (b) b.remove(); }, 30000);</script>
 
 <!-- ==================== MÀN HÌNH ĐĂNG NHẬP ==================== -->
 <div id="loginScreen" class="login">
@@ -13793,7 +13810,18 @@ th { font-weight: 600; }
     upSave();
   }
 
+  // Màn hình chờ lúc khởi động
+  function bootMsg(t) { const m = document.getElementById('bootMsg'); if (m) m.textContent = t; }
+  function bootDone() {
+    const b = document.getElementById('bootLoad');
+    if (!b || b.dataset.done) return;
+    b.dataset.done = '1';
+    requestAnimationFrame(() => b.classList.add('out'));
+    setTimeout(() => b.remove(), 320);
+  }
+
   function showLogin() {
+    bootDone();
     $('#appShell').classList.add('hidden');
     $('#contractorWhoOverlay').classList.add('hidden');
     $('#loginScreen').classList.remove('hidden');
@@ -13813,6 +13841,7 @@ th { font-weight: 600; }
     renderTopBar();
     renderNav();
     route();
+    bootDone();
     setTimeout(maybeShowLateAlert, 450);
     setTimeout(() => checkIncoming(true), 700);
     if (PRES.timer) setTimeout(pingPresence, 300); else startPresence();
@@ -19266,6 +19295,7 @@ th { font-weight: 600; }
         loadDB();
         applyViewMode();
         if (currentUser()) showApp(); else showLogin();
+        bootDone();
         return;
       }
 
@@ -19290,6 +19320,7 @@ th { font-weight: 600; }
       if (!me || !me.authed || !me.actor) { resetSession(); showLogin(); return; }
 
       const a = me.actor;
+      bootMsg('Đang đăng nhập…');
       if (a.type === 'contractor') { S.realUserType = 'contractor'; S.realUserId = a.contractorId; }
       else { S.realUserType = 'staff'; S.realUserId = a.userId; }
       // Admin chính: giữ Ban đã chọn trên máy này (đăng nhập trước, chọn Ban sau)
@@ -19312,7 +19343,7 @@ th { font-weight: 600; }
           return;
         }
       }
-      if (isAdm && currentUser() && S.boardId == null) { $('#appShell').classList.add('hidden'); $('#loginScreen').classList.remove('hidden'); showLoginStep('board'); return; }
+      if (isAdm && currentUser() && S.boardId == null) { $('#appShell').classList.add('hidden'); $('#loginScreen').classList.remove('hidden'); showLoginStep('board'); bootDone(); return; }
       if (currentUser()) showApp(); else { resetSession(); showLogin(); }
     } catch (err) {
       console.error('Lỗi khởi chạy:', err);
