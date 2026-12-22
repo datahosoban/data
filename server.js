@@ -606,12 +606,29 @@ app.post('/api/login', jsonBody, async (req, res) => {
       const asCtr = db.contractors.some((c) => lc(c.username) === uname);
       return res.status(401).json({ error: asCtr ? 'ctr_tab' : 'bad', message: asCtr ? 'Đây là tài khoản Nhà thầu độc lập. Vui lòng chuyển sang tab "Nhà thầu (Độc lập)".' : 'Tên đăng nhập hoặc mật khẩu không đúng.' });
     }
-    if (u.role !== 'admin' && boardId != null && boardId !== '' && Number(u.board_id) !== Number(boardId)) return res.status(403).json({ error: 'board', message: `Tài khoản "@${u.username}" không thuộc Ban QLDA đã chọn.` });
+    const freeBoard = u.role === 'admin_sub' && !(Number(u.board_id) > 0); // Admin phụ chưa gán Ban: chọn Ban sau khi đăng nhập
+    if (u.role !== 'admin' && !freeBoard && boardId != null && boardId !== '' && Number(u.board_id) !== Number(boardId)) return res.status(403).json({ error: 'board', message: `Tài khoản "@${u.username}" không thuộc Ban QLDA đã chọn.` });
     // Đăng nhập trước, chọn Ban sau: Admin chính xem được mọi Ban; tài khoản khác gắn với Ban của mình
-    const boardScope = u.role === 'admin' ? (Number(boardId) || Number((db.boards[0] || {}).id) || null) : Number(u.board_id);
+    const boardScope = u.role === 'admin' ? (Number(boardId) || Number((db.boards[0] || {}).id) || null) : (freeBoard ? (Number(boardId) || null) : Number(u.board_id));
     await newSession(res, { type: 'staff', userId: u.id, role: u.role, boardId: boardScope });
     await presTouch({ type: 'staff', userId: u.id }, true);
     return res.json({ ok: true, needActor: false, user: stripPwUser(u) });
+  } catch (e) { res.status(500).json({ error: 'server', message: e.message }); }
+});
+
+// --- Đổi Ban làm việc của phiên: Admin chính, hoặc Admin phụ chưa được gán Ban ---
+app.post('/api/board-scope', jsonBody, async (req, res) => {
+  try {
+    const actor = await getActor(req);
+    if (!actor || actor.type !== 'staff') return res.status(401).json({ error: 'auth' });
+    const db = await loadDB();
+    const u = db.users.find((x) => Number(x.id) === Number(actor.userId));
+    const bd = db.boards.find((b) => Number(b.id) === Number((req.body || {}).boardId));
+    if (!u || !bd) return res.status(400).json({ error: 'board', message: 'Ban QLDA không tồn tại.' });
+    if (!(u.role === 'admin' || (u.role === 'admin_sub' && !(Number(u.board_id) > 0)))) return res.status(403).json({ error: 'forbidden', message: 'Tài khoản chỉ làm việc trong Ban được gán.' });
+    const t = parseCookies(req)[COOKIE];
+    await store.setSession(t, Object.assign({}, actor, { role: u.role, boardId: Number(bd.id) }), Date.now() + SESSION_TTL_MS);
+    return res.json({ ok: true, boardId: Number(bd.id) });
   } catch (e) { res.status(500).json({ error: 'server', message: e.message }); }
 });
 

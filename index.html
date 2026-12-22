@@ -5520,8 +5520,17 @@ th { font-weight: 600; }
         }
         const u = (D.users || []).find(x => eqi(x.username, b.username) && x.password === b.password && (x.role === 'admin' || b.boardId == null || Number(x.board_id) === Number(b.boardId)));
         if (!u) return J(401, { error: 'bad_login', message: 'Sai tên đăng nhập hoặc mật khẩu.' });
-        setS({ type: 'staff', userId: u.id, role: u.role, boardId: u.role === 'admin' ? (Number(b.boardId) || Number((D.boards[0] || {}).id) || null) : u.board_id });
+        setS({ type: 'staff', userId: u.id, role: u.role, boardId: u.role === 'admin' ? (Number(b.boardId) || Number((D.boards[0] || {}).id) || null) : (u.role === 'admin_sub' && !(Number(u.board_id) > 0) ? null : u.board_id) });
         return J(200, { user: cp(u) });
+      }
+      if (path === '/api/board-scope') {
+        if (!s || s.type !== 'staff') return J(401, { error: 'auth' });
+        const u = (D.users || []).find(x => Number(x.id) === Number(s.userId));
+        const bd = (D.boards || []).find(x => Number(x.id) === Number(b.boardId));
+        if (!u || !bd) return J(400, { error: 'board', message: 'Ban QLDA không tồn tại.' });
+        if (!(u.role === 'admin' || (u.role === 'admin_sub' && !(Number(u.board_id) > 0)))) return J(403, { error: 'forbidden', message: 'Tài khoản chỉ làm việc trong Ban được gán.' });
+        setS(Object.assign({}, s, { boardId: bd.id }));
+        return J(200, { ok: true, boardId: bd.id });
       }
       if (path === '/api/logout') { if (s) presLocal(s, true); setS(null); return J(200, { ok: true }); }
       if (path === '/api/ping') { if (!s) return J(401, { error: 'auth' }); const P = presLocal(s, !!b.leave); return J(200, { now: Date.now(), presence: P.map, off: P.off }); }
@@ -8183,11 +8192,14 @@ th { font-weight: 600; }
 
   // Bước 2 – sau khi đăng nhập thành công: mọi tài khoản chọn Ban QLDA được phép vào làm việc
   //   Admin chính: mọi Ban + "Tất cả" + Tạo Ban mới · tài khoản khác / Nhà thầu: Ban của mình
+  // Admin phụ chưa được gán Ban QLDA: chọn Ban khi đăng nhập (phạm vi dữ liệu = Ban đã chọn)
+  function freeBoardUser(u) { return !!u && u.role === 'admin_sub' && !(Number(u.board_id) > 0); }
   function loginBoardsFor() {
     if (S.loginCtr) return S.loginCtrBoard ? [S.loginCtrBoard] : [];
     const u = currentUser();
     if (!u) return [];
     if (u.role === 'admin') return DB.boards.slice();
+    if (freeBoardUser(u)) return DB.boards.slice(); // Admin phụ chưa gán Ban → chọn Ban bất kỳ để làm việc
     const own = DB.boards.filter(x => Number(x.id) === Number(u.board_id));
     return own.length ? own : (u.board_id != null ? [{ id: Number(u.board_id), name: boardName(u.board_id) }] : []);
   }
@@ -8219,8 +8231,13 @@ th { font-weight: 600; }
     const ab = $('#loginAddBoard', grid);
     if (ab) ab.onclick = () => openCreateBoard((nb) => enterBoard(Number(nb.id)));
   }
-  function enterBoard(bid) {
+  async function enterBoard(bid) {
     const ctr = S.loginCtr;
+    if (!ctr && freeBoardUser(currentUser())) {
+      // Admin phụ chưa gán Ban: báo máy chủ đổi phạm vi phiên sang Ban đã chọn rồi tải lại dữ liệu Ban đó
+      try { await API.post('/api/board-scope', { boardId: bid }); await loadServerDB(); }
+      catch (e) { return toast((e && e.message) || 'Không chọn được Ban QLDA', 1); }
+    }
     S.boardId = bid;
     S.colFilters = emptyColFilters();
     saveCfg();
@@ -17287,7 +17304,7 @@ th { font-weight: 600; }
           if (fd.password) ex.password = fd.password;
           ex.role = ex.username === 'admin' ? 'admin' : fd.role;
           ex.hidden = isAdminRole(ex.role) || ex.username === 'admin1';
-          ex.board_id = (ex.username === 'admin' || ex.username === 'admin1') ? null : Number(fd.board_id || b.id);
+          ex.board_id = ex.role === 'admin' ? null : Number(fd.board_id || b.id);
           ex.dept = fd.dept;
           ex.title = fd.title;
           ex.phone = String(fd.phone || '').trim();
@@ -19749,6 +19766,7 @@ th { font-weight: 600; }
           return;
         }
       }
+      if (!isAdm && a.type === 'staff' && freeBoardUser(currentUser()) && !(Number(a.boardId) > 0)) { $('#appShell').classList.add('hidden'); $('#loginScreen').classList.remove('hidden'); showLoginStep('board'); bootDone(); return; }
       if (isAdm && currentUser() && S.boardId == null) { $('#appShell').classList.add('hidden'); $('#loginScreen').classList.remove('hidden'); showLoginStep('board'); bootDone(); return; }
       if (currentUser()) showApp(); else { resetSession(); showLogin(); }
     } catch (err) {
