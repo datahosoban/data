@@ -4103,12 +4103,12 @@ th:hover .bid-hx, .bid-hx:focus-visible { opacity: 1; }
 .bid-legend .bid-no { font-size: 11px; padding: 1px 8px; }
 .np-xp { white-space: nowrap; }
 .np-xp.primary { box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent); }
-.hf-btn { position: absolute; top: 4px; left: 3px; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--ink3); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; opacity: .4; z-index: 5; }
+.hf-btn { position: relative; width: 18px; height: 18px; margin-left: 4px; vertical-align: -3px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--ink3); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; opacity: .5; z-index: 5; }
 th:hover > .hf-btn, .hf-btn:focus-visible { opacity: 1; }
 .hf-btn:hover { background: var(--brand-l); color: var(--brand-d); }
 .hf-btn.on { opacity: 1; background: var(--brand); color: #fff; }
 .hf-btn:focus-visible { outline: 2px solid var(--brand); }
-table.bid-tbl thead th:has(> .hf-btn) { padding-left: 23px !important; }
+
 .hf-pop { position: fixed; z-index: 400; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: 0 14px 38px rgba(15, 23, 42, .2); padding: 8px; display: flex; flex-direction: column; gap: 6px; max-height: min(420px, 70vh); font-size: 12.6px; }
 .hf-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 4px; }
 .hf-h b { font-weight: 600; color: var(--ink); display: inline-flex; align-items: center; gap: 5px; }
@@ -4123,7 +4123,21 @@ table.bid-tbl thead th:has(> .hf-btn) { padding-left: 23px !important; }
 .hf-o.on em { color: var(--brand-d); }
 .hf-o.emp span { color: var(--ink3); font-style: italic; }
 .hf-o[hidden], .hf-none[hidden] { display: none; }
+.hf-cont span { font-weight: 600; color: var(--brand-d); }
+.hf-o.near em::before { content: '≈ '; color: #b45309; font-weight: 700; }
 .hf-o.act { background: var(--brand-l); box-shadow: inset 2px 0 0 var(--brand); }
+.hf-tg { display: inline-flex; align-items: center; justify-content: center; gap: 2px; vertical-align: middle; margin-left: 4px; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 6px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink3); cursor: pointer; font: inherit; font-size: 10px; line-height: 1; }
+.hf-tg b { font-weight: 700; }
+.hf-tg:hover { border-color: var(--brand); color: var(--brand-d); }
+.hf-tg.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.hf-tg:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+table.bid-tbl thead th.c:has(> .hf-tg), table.ho-tbl thead th.c:has(> .hf-tg) { white-space: nowrap; min-width: 0; width: auto !important; padding-left: 6px !important; padding-right: 6px !important; }
+.hf-off:not(#hoWrap) table thead tr.flt-row { display: none !important; }
+@media (min-width: 761px) { #hoWrap.hf-off table thead tr.flt-row { display: none !important; } }
+@media (max-width: 760px) { #hoWrap .hf-tg { display: none; } }
+.hf-zero { font-size: 10.5px; color: var(--ink3); font-style: italic; }
+@media (min-width: 761px) { table.ho-tbl thead tr.flt-row { display: none !important; } }
+@media (max-width: 760px) { .ho-hfchips { display: none !important; } }
 .hf-near { font-style: normal; color: #b45309; font-weight: 700; }
 .hf-sh { font-size: 11px; color: var(--ink3); padding: 0 4px; }
 .hf-sug { gap: 4px; padding: 6px; max-height: min(340px, 55vh); }
@@ -4144,7 +4158,7 @@ table.ho-tbl thead tr.hdr-row th { overflow: visible; }
 .hf-sel { height: 34px; border-radius: 9px; font-size: 12.4px; max-width: 260px; }
 .hf-sel.has-val { border-color: var(--brand); background-color: var(--brand-l); color: var(--brand-d); }
 .hf-mbtn { display: none; }
-@media (max-width: 760px) { .hf-mbtn { display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto; } .bid-rz { display: none; } .hf-btn { opacity: .7; top: 2px; left: 1px; } }
+@media (max-width: 760px) { .hf-mbtn { display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto; } .bid-rz { display: none; } .hf-btn { opacity: .75; } }
 body.dark .hf-pop { box-shadow: 0 14px 38px rgba(0, 0, 0, .5); }
 .bid-rz { position: absolute; top: 0; right: -4px; width: 9px; height: 100%; cursor: col-resize; z-index: 4; touch-action: none; }
 .bid-rz::after { content: ''; position: absolute; top: 22%; bottom: 22%; left: 4px; width: 2px; border-radius: 2px; background: var(--brand); opacity: 0; transition: opacity .15s; }
@@ -10521,7 +10535,7 @@ th { font-weight: 600; }
 
   // ===== Tùy chỉnh riêng của từng tài khoản: cột ẩn / hiện, độ rộng cột, bộ lọc, ô thống kê đang chọn, giao diện tối, thanh menu =====
   // Lưu trên máy chủ theo tài khoản (đăng nhập máy khác vẫn giữ) + bản sao trên trình duyệt (mở nhanh, mất mạng vẫn dùng được)
-  var UP_KEYS = ['bidHiddenCols', 'setHiddenCols', 'bidFlt', 'setFlt', 'dwgFlt', 'bidStatusFilter', 'setStatusFilter', 'dwgSt', 'setQsTab', 'setQsOpen', 'dark', 'sideOff'];
+  var UP_KEYS = ['bidHiddenCols', 'setHiddenCols', 'bidFlt', 'setFlt', 'dwgFlt', 'bidStatusFilter', 'setStatusFilter', 'dwgSt', 'setQsTab', 'setQsOpen', 'hfRowOff', 'dark', 'sideOff'];
   var UP_DEVICE = ['dark', 'sideOff']; // chưa lưu riêng → giữ theo máy đang dùng
   var upFor = null, upT = null, upLastJson = '';
   function upId() { const ru = realUser(); return ru ? (S.realUserType === 'contractor' ? 'c:' : 'u:') + ru.id : null; }
@@ -10614,7 +10628,7 @@ th { font-weight: 600; }
   const hfMatch = (d, x, v) => d.has ? d.has(x, v) : (v === HF_EMPTY ? !hfVal(d, x) : ((d.opts || d.sel) ? hfVal(d, x) === v : norm(hfVal(d, x)).includes(norm(v))));
   const hfPass = (x, defs, state, skip) => defs.every(d => d.k === skip || !state[d.k] || hfMatch(d, x, state[d.k]));
   const HF_IC = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/></svg>';
-  const hfBtn = () => '';
+  const hfBtn = (d, state) => d ? `<button type="button" class="hf-btn ${state[d.k] ? 'on' : ''}" data-hf="${d.k}" title="Lọc theo ${esc(d.l)}${state[d.k] ? ': ' + esc(hfLabel(d, state[d.k])) : ''}" aria-label="Lọc theo ${esc(d.l)}">${HF_IC}</button>` : '';
   // Hàng ô lọc ngay dưới tiêu đề: cột ít giá trị → ô chọn, còn lại → ô gõ chữ (hiện gợi ý khi gõ)
   function hfDistinct(d, list) {
     const set = new Set(); let emp = false;
@@ -10656,6 +10670,8 @@ th { font-weight: 600; }
     if (!q) return 1;
     const i = v.indexOf(q);
     if (i >= 0) return 100 - Math.min(i, 30);
+    const q2 = q.replace(/[^a-z0-9]+/g, ' ').trim(), v2 = v.replace(/[^a-z0-9]+/g, ' ');
+    if (q2 && v2.includes(q2)) return 75;
     const toks = q.split(/\s+/).filter(Boolean);
     if (toks.length > 1 && toks.every(t => v.includes(t))) return 55;
     const words = v.split(/[^a-z0-9]+/).filter(Boolean);
@@ -10685,7 +10701,7 @@ th { font-weight: 600; }
     const fresh = !pop;
     if (fresh) { pop = document.createElement('div'); pop.className = 'hf-pop hf-sug'; pop.dataset.from = 'sug'; pop.setAttribute('role', 'listbox'); }
     const nNear = arr.filter(x => x[2] < 50).length;
-    pop.innerHTML = `<div class="hf-sh">${q ? `${total} gợi ý cho “${esc(inp.value.trim())}”${nNear ? ` · ${nNear} gần đúng` : ''}` : `Gợi ý · ${total} giá trị`}</div><div class="hf-list">${arr.map(([v, n, sc], i) => `<button type="button" class="hf-o ${i === 0 && q ? 'act' : ''}" data-v="${esc(v)}" role="option"><span>${esc(v)}</span><em>${q && sc < 50 ? '<i class="hf-near" title="Gần đúng">≈</i> ' : ''}${n}</em></button>`).join('')}${total > arr.length ? `<div class="hf-none">… còn ${total - arr.length} giá trị, gõ thêm để thu hẹp</div>` : ''}</div>`;
+    pop.innerHTML = `<div class="hf-sh">${q ? `${total} gợi ý cho “${esc(inp.value.trim())}”${nNear ? ` · ${nNear} gần đúng` : ''}` : `Gợi ý · ${total} giá trị`}</div><div class="hf-list">${arr.map(([v, n, sc], i) => `<button type="button" class="hf-o ${i === 0 && q ? 'act' : ''}" data-v="${esc(v)}" role="option"><span>${esc(v)}</span><em>${q && sc < 50 ? '<i class="hf-near" title="Gần đúng">≈</i> ' : ''}${!n && inp.dataset.sugZero ? `<small class="hf-zero">${esc(inp.dataset.sugZero)}</small>` : n}</em></button>`).join('')}${total > arr.length ? `<div class="hf-none">… còn ${total - arr.length} giá trị, gõ thêm để thu hẹp</div>` : ''}</div>`;
     if (fresh) hfPlace(pop, inp);
     else { const r = inp.getBoundingClientRect(); pop.style.left = Math.min(Math.max(8, r.left), window.innerWidth - pop.offsetWidth - 8) + 'px'; pop.style.top = (r.bottom + 4) + 'px'; }
     pop.style.width = Math.min(Math.max(inp.getBoundingClientRect().width, 280), 420, window.innerWidth - 16) + 'px';
@@ -10698,6 +10714,7 @@ th { font-weight: 600; }
     inp.setAttribute('autocomplete', 'off');
     const pick = (val) => { inp.value = val; hfClose(); inp.dispatchEvent(new Event('input', { bubbles: true })); };
     const sug = () => hfSuggest(inp, pairsFn(), pick, Object.assign({ minLen: 1 }, opt || {}));
+    inp.dataset.sugZero = (opt && opt.zero) || '';
     inp.addEventListener('focus', () => { if (!hfMute) sug(); });
     inp.addEventListener('input', () => { if (document.activeElement === inp) sug(); });
     inp.addEventListener('keydown', (e) => { hfSugKey(e, pick); });
@@ -10727,6 +10744,25 @@ th { font-weight: 600; }
     return false;
   }
   var hfFocus = null, hfT = null, hfMute = false;
+  // Nút bật / tắt hàng ô lọc (ở ô góc STT) – nhớ riêng theo tài khoản
+  const hfOff = (tbl) => !!(S.hfRowOff && S.hfRowOff[tbl]);
+  const hfTg = (tbl, n) => `<button type="button" class="hf-tg ${hfOff(tbl) ? '' : 'on'}" data-hftg="${tbl}" aria-pressed="${!hfOff(tbl)}" title="${hfOff(tbl) ? 'Hiện hàng ô lọc' : 'Ẩn hàng ô lọc'}" aria-label="Bật / tắt hàng ô lọc">${HF_IC}${n ? `<b>${n}</b>` : ''}</button>`;
+  function hfTgBind(root, tbl, wrap) {
+    const b = $(`[data-hftg="${tbl}"]`, root);
+    if (wrap) wrap.classList.toggle('hf-off', hfOff(tbl));
+    if (!b) return;
+    b.onclick = (e) => {
+      e.stopPropagation(); e.preventDefault();
+      if (!S.hfRowOff || typeof S.hfRowOff !== 'object') S.hfRowOff = {};
+      S.hfRowOff[tbl] = !hfOff(tbl);
+      if (!S.hfRowOff[tbl]) delete S.hfRowOff[tbl];
+      const off = hfOff(tbl);
+      if (wrap) wrap.classList.toggle('hf-off', off);
+      b.classList.toggle('on', !off); b.setAttribute('aria-pressed', String(!off)); b.title = off ? 'Hiện hàng ô lọc' : 'Ẩn hàng ô lọc';
+      hfClose(); upSave();
+      toast(off ? 'Đã ẩn hàng ô lọc' : 'Đã hiện hàng ô lọc');
+    };
+  }
   const hfLabel = (d, v) => { if (v === HF_EMPTY) return '(Trống)'; const o = d.opts && d.opts.find(x => x.v === v); return o ? o.l : v; };
   let hfPop = null;
   function hfClose() {
@@ -10765,7 +10801,7 @@ th { font-weight: 600; }
       const cnt = new Map(); let empty = 0;
       pool.forEach(x => { const v = hfVal(d, x); if (!v) { empty++; return; } cnt.set(v, (cnt.get(v) || 0) + 1); });
       opts = Array.from(cnt.entries()).sort((a, b) => a[0].localeCompare(b[0], 'vi', { numeric: true })).map(([v, n]) => ({ v, l: v, n }));
-      if (empty) opts.push({ v: HF_EMPTY, l: '(Trống)', n: empty });
+      if (empty && !d.noEmpty) opts.push({ v: HF_EMPTY, l: '(Trống)', n: empty });
     }
     const cur = state[d.k] || '';
     if (cur && !opts.some(o => o.v === cur)) opts.unshift({ v: cur, l: hfLabel(d, cur), n: 0 });
@@ -10773,8 +10809,9 @@ th { font-weight: 600; }
     pop.className = 'hf-pop'; pop.dataset.k = d.k; pop.dataset.from = 'col';
     pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Lọc theo ' + d.l);
     pop.innerHTML = `<div class="hf-h"><b>${HF_IC} ${esc(d.l)}</b>${cur ? '<button type="button" class="hf-x">Bỏ lọc</button>' : ''}</div>
-      ${opts.length > 7 ? `<input type="search" class="hf-q" placeholder="Tìm trong ${opts.length} giá trị…" autocomplete="off" aria-label="Tìm giá trị">` : ''}
+      ${opts.length > 5 || !(d.opts || d.sel) ? `<input type="search" class="hf-q" placeholder="${(d.opts || d.sel) ? `Tìm trong ${opts.length} giá trị…` : 'Gõ để tìm · Enter để lọc chứa chữ này'}" autocomplete="off" aria-label="Tìm giá trị" value="${cur && !(d.opts || d.sel) && !opts.some(o => o.v === cur && o.n) ? esc(cur) : ''}">` : ''}
       <div class="hf-list" role="listbox">
+        ${(d.opts || d.sel) ? '' : '<button type="button" class="hf-o hf-cont" data-v="" hidden><span></span><em>chứa chữ</em></button>'}
         <button type="button" class="hf-o ${!cur ? 'on' : ''}" data-v=""><span>Tất cả</span><em>${pool.length}</em></button>
         ${opts.map(o => `<button type="button" class="hf-o ${o.v === cur ? 'on' : ''} ${o.v === HF_EMPTY ? 'emp' : ''}" data-v="${esc(o.v)}" data-s="${esc(norm(o.l))}"><span>${esc(o.l)}</span><em>${o.n}</em></button>`).join('')}
         ${opts.length ? '' : '<div class="hf-none">Chưa có dữ liệu</div>'}
@@ -10786,13 +10823,37 @@ th { font-weight: 600; }
     const x = $('.hf-x', pop); if (x) x.onclick = () => pick('');
     const q = $('.hf-q', pop);
     if (q) {
+      const list = $('.hf-list', pop), items = $$('.hf-o[data-s]', pop), cont = $('.hf-cont', pop);
+      const all = $('.hf-o[data-v=""]:not(.hf-cont)', pop);
       q.oninput = () => {
-        const nq = norm(q.value); let n = 0;
-        $$('.hf-o[data-s]', pop).forEach(b => { b.hidden = !!nq && !b.dataset.s.includes(nq); if (!b.hidden) n++; });
-        $('.hf-nomatch', pop).hidden = !!n;
+        const raw = q.value.trim(), nq = norm(raw); let n = 0;
+        const sc = items.map(b => [b, nq ? fzScore(nq, b.dataset.s) : 1]);
+        sc.forEach(([b, v]) => { b.hidden = !v; if (v) n++; b.classList.toggle('near', !!nq && v > 0 && v < 50); });
+        if (nq) sc.filter(x => x[1]).sort((a, b) => b[1] - a[1]).forEach(([b]) => list.appendChild(b));
+        else items.forEach(b => list.appendChild(b));
+        const nm = $('.hf-nomatch', pop); if (nm) { list.appendChild(nm); nm.hidden = !!n || !!cont; }
+        if (all) all.hidden = !!nq;
+        if (cont) {
+          const nc = pool.filter(x => norm(hfVal(d, x)).includes(nq)).length;
+          cont.hidden = !raw; cont.dataset.v = raw;
+          cont.firstElementChild.textContent = `Lọc chứa “${raw}”`;
+          cont.lastElementChild.textContent = `${nc} dòng`;
+          // Gõ sai (không dòng nào chứa) → đưa gợi ý gần đúng lên trước, Enter lấy gợi ý đầu
+          if (nc || !n) list.insertBefore(cont, list.firstChild); else list.appendChild(cont);
+        }
+        $$('.hf-o', pop).forEach(b => b.classList.remove('act'));
+        const first = $$('.hf-o', pop).find(b => !b.hidden); if (first && nq) first.classList.add('act');
       };
-      q.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); const f = $$('.hf-o[data-s]', pop).find(b => !b.hidden); if (f) pick(f.dataset.v); } };
-      setTimeout(() => q.focus(), 0);
+      q.onkeydown = (e) => {
+        const vis = $$('.hf-o', pop).filter(b => !b.hidden);
+        let i = vis.findIndex(b => b.classList.contains('act'));
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault(); i = e.key === 'ArrowDown' ? Math.min(vis.length - 1, i + 1) : Math.max(0, i - 1);
+          vis.forEach((b, j) => b.classList.toggle('act', j === i)); if (vis[i]) vis[i].scrollIntoView({ block: 'nearest' });
+        } else if (e.key === 'Enter') { e.preventDefault(); const f = vis[i >= 0 ? i : 0]; if (f) pick(f.dataset.v); }
+      };
+      if (q.value) q.oninput();
+      setTimeout(() => { q.focus(); q.select(); }, 0);
     }
   }
   // Danh sách cột để lọc (dùng trên điện thoại khi bảng hiện dạng thẻ, không có tiêu đề cột)
@@ -10811,6 +10872,12 @@ th { font-weight: 600; }
     const keep = (k, sug) => { const el = k ? $(`[data-hfin="${k}"]`, host) : null; hfFocus = { hostId: host.id, k, sug, s: el && el.selectionStart, e: el && el.selectionEnd, sl: host.scrollLeft, st: host.scrollTop }; };
     const fr = $('thead tr.hf-row', host);
     if (fr) { const t = fr.offsetTop; $$('th', fr).forEach(th => { th.style.top = t + 'px'; }); }
+    const tg = $('[data-hftg]', host);
+    if (tg) {
+      hfTgBind(host, tg.dataset.hftg, host);
+      const n = defs.filter(d => state[d.k]).length;
+      tg.innerHTML = HF_IC + (n ? `<b>${n}</b>` : '');
+    }
     const sugOf = {};
     $$('[data-hfin]', host).forEach(el => {
       const d = defs.find(x => x.k === el.dataset.hfin);
@@ -11025,7 +11092,7 @@ th { font-weight: 600; }
       const foot = (isAll ? '<td data-ck="_board"></td>' : '') + visCols.map((c, i) => (i === 0 ? '<td class="c">Tổng</td>' : (c.sum ? `<td class="num">${fmtMoney(tot[c.k] || 0)}</td>` : '<td></td>')).replace(/^<td/, `<td data-ck="${c.k}"`)).join('');
       host.innerHTML = `
         <table class="bid-tbl">
-          <thead><tr class="r1">${r1}</tr>${hasSub ? `<tr class="r2">${r2}</tr>` : ''}${hfRow((isAll ? ['_board'] : []).concat(visCols.map(c => c.k)), fltDefs, S.bidFlt, allList)}</thead>
+          <thead><tr class="r1">${r1}</tr>${hasSub ? `<tr class="r2">${r2}</tr>` : ''}</thead>
           <tbody>
             ${rows || `<tr><td colspan="${span}" class="c muted" style="padding:22px">${allList.length ? 'Không có gói thầu khớp bộ lọc' : 'Chưa có gói thầu nào'}</td></tr>`}
           </tbody>
@@ -13468,7 +13535,7 @@ th { font-weight: 600; }
       const span = 10 + (isAll ? 1 : 0);
       host.innerHTML = `
         <table class="bid-tbl dwg-tbl">
-          <thead><tr class="r1">${DCOLS.map(c => `<th data-ck="${c.k}" class="hh ${c.c ? 'c' : ''} ${c.w ? 'w' : ''}">${esc(c.l)}${hfBtn(fdef(c.k), S.dwgFlt)}${colRz(c.k)}</th>`).join('')}</tr>${hfRow(DCOLS.map(c => c.k), fltDefs, S.dwgFlt, allList)}</thead>
+          <thead><tr class="r1">${DCOLS.map(c => `<th data-ck="${c.k}" class="hh ${c.c ? 'c' : ''} ${c.w ? 'w' : ''}">${esc(c.l)}${hfBtn(fdef(c.k), S.dwgFlt)}${colRz(c.k)}</th>`).join('')}</tr></thead>
           <tbody>${rows || `<tr><td colspan="${span}" class="c muted" style="padding:22px">${allList.length ? 'Không có hồ sơ khớp bộ lọc' : (canImp ? 'Chưa có dữ liệu – bấm “⬆ Nhập dữ liệu” và chọn file Excel Tra cứu hồ sơ' : 'Chưa có dữ liệu – Bộ phận Hành chính sẽ nhập từ file Excel')}</td></tr>`}</tbody>
         </table>`;
       colWApply(host, 'dwg');
@@ -13720,7 +13787,7 @@ th { font-weight: 600; }
       const foot = (isAll ? '<td data-ck="_board"></td>' : '') + visCols.map((c, i) => (i === 0 ? '<td class="c">Tổng</td>' : (c.sum ? `<td class="num">${fmtMoney(tot[c.k] || 0)}</td>` : '<td></td>')).replace(/^<td/, `<td data-ck="${c.k}"`)).join('');
       host.innerHTML = `
         <table class="bid-tbl">
-          <thead><tr class="r1">${thead}</tr>${hfRow((isAll ? ['_board'] : []).concat(visCols.map(c => c.k)), fltDefs, S.setFlt, allList)}</thead>
+          <thead><tr class="r1">${thead}</tr></thead>
           <tbody>
             ${rows || `<tr><td colspan="${span}" class="c muted" style="padding:22px">${allList.length ? 'Không có hồ sơ khớp bộ lọc' : 'Chưa có hồ sơ Thanh quyết toán nào'}</td></tr>`}
           </tbody>
@@ -13945,6 +14012,7 @@ th { font-weight: 600; }
     const v = $('#view');
     if (!v || !currentUser()) return;
     upLoad();
+    try { hfClose(); } catch (_) { }
     renderNav();
     renderTopNotif();
     v.classList.remove('anim');
@@ -14796,10 +14864,9 @@ th { font-weight: 600; }
         if ((u.role === 'admin_office' || isAdm) && rec.stage === 'hc_received') {
           // HS khác: Hành chính được xác nhận Hoàn thành ngay, không qua bộ phận nào
           if (normalizeDocType(rec.doc_type) === 'HS khác') btns.push('<button type="button" class="btn good" data-wf="hc_direct_done">HC xác nhận Hoàn thành (HS khác)</button>');
-          btns.push('<button type="button" class="btn primary" data-wf="hc_to_infra">Chuyển QL GSHT Hạ tầng</button>');
-          btns.push('<button type="button" class="btn primary" data-wf="hc_to_site">Chuyển QL GSHT Xây dựng</button>');
-          btns.push('<button type="button" class="btn primary" data-wf="hc_to_survey">Chuyển Quản lý Trắc đạc</button>');
-          btns.push('<button type="button" class="btn teal" data-wf="hc_to_qs">Chuyển Quản lý QS</button>');
+          // 4 nhánh Quản lý gộp chung 1 nút → chọn Quản lý phù hợp (kèm tên người Quản lý)
+          btns.push(pickPopHtml('mgr', '⇄ Chuyển Quản Lý Phụ Trách', 'primary', 'Chuyển Quản lý phụ trách', 'Chọn Quản lý phù hợp với Hồ sơ',
+            ['infra', 'site', 'survey', 'qs'].map(k => pkOpt(k, MGR_XFER[k]))));
           btns.push('<button type="button" class="btn danger" data-wf="return_ctr">Trả lại Nhà thầu bổ sung</button>');
         }
         if ((u.role === 'site_mgr' || isAdm) && rec.stage === 'site_mgr_assign') {
@@ -15520,7 +15587,7 @@ th { font-weight: 600; }
           hb.click();
         },
         mgr: (k, note, chosen) => {
-          const from = MGR_XFER[MGR_XFER_KEY_OF(rec.stage)], to = MGR_XFER[k];
+          const from = rec.stage === 'hc_received' ? { dept: 'Hành chính', short: 'HC' } : MGR_XFER[MGR_XFER_KEY_OF(rec.stage)], to = MGR_XFER[k];
           const holder = chosen && chosen.length ? chosen[0] : (peopleOfNode(to.role, to.code)[0] || firstStaffName(to.role, to.dept));
           commitStage(to.stage, to.dept, holder, `${from.short} chuyển ${to.short}`,
             `${from.dept} chuyển Hồ sơ sang ${holder && holder !== to.dept ? holder + ' (' + to.dept + ')' : to.dept} phân công kiểm tra${note ? ' – ' + note : ''}`,
@@ -15852,6 +15919,17 @@ th { font-weight: 600; }
     const showPostCol = S.tab === 'post' || S.tab === 'done';
     const hasColFlt = Object.values(cf).some(x => String(x || '').trim() !== '');
 
+    // Lọc theo cột (biểu tượng phễu sau tên cột) – dùng chung S.colFilters với hàng lọc trên điện thoại
+    const hoDefs = [
+      { k: 'doc_no', l: 'Số Hồ sơ', noEmpty: 1, get: r => r.doc_no },
+      { k: 'stage', l: 'Trạng thái / Bộ phận', sel: 1, noEmpty: 1, get: r => stageMeta(r.stage).label },
+      { k: 'contractor', l: 'Hợp đồng / Nhà thầu', noEmpty: 1, get: r => r.contractor },
+      { k: 'doc_type', l: 'Loại Hồ sơ', get: r => normalizeDocType(r.doc_type), opts: DOC_TYPES.map(x => ({ v: x, l: x })) },
+      ...(isCtr ? [] : [{ k: 'scope', l: 'Phân loại (Nhà thầu / Nội bộ)', get: r => recScope(r), opts: Object.entries(REC_SCOPES).map(([k, l]) => ({ v: k, l })) }]),
+      ...(isCtr ? [] : [{ k: 'holder', l: 'Người đang giữ', sel: 1, noEmpty: 1, get: r => r.holder }]),
+      ...(showPostCol ? [{ k: 'post', l: 'Hậu kiểm', sel: 1, noEmpty: 1, get: r => postStatusLabel(r) }] : [])
+    ];
+    const hoDef = (k) => hoDefs.find(d => d.k === k);
     const getFiltered = () => vis.filter(r => {
       if (S.tab === 'mine' && !isWaitingMe(r)) return false;
       if (S.tab === 'hc' && !inStages(r, HC_STAGES)) return false;
@@ -15993,18 +16071,19 @@ th { font-weight: 600; }
           <input type="search" class="col-flt-in ms-q ${cf.q ? 'has-val' : ''}" data-cf="q" value="${esc(cf.q || '')}" placeholder="Tìm số hồ sơ, nhà thầu, hợp đồng, người giữ…" autocomplete="off">
           <button type="button" class="btn sm ms-flt-btn ${S.hoFltOpen ? 'on' : ''}" id="hoFltTgl" aria-expanded="${!!S.hoFltOpen}">Bộ lọc${(() => { const n = Object.entries(cf).filter(([k, x]) => k !== 'q' && String(x || '').trim()).length; return n ? ` <b class="ms-cnt">${n}</b>` : ''; })()}</button>
         </div>
+        <div class="hf-chips ho-hfchips" id="hoHfChips" hidden></div>
         <div class="ho-tbl-wrap" id="hoWrap" data-rzpos="1">
           <table class="ho-tbl">
             <thead>
               <tr class="hdr-row">
                 <th class="c" style="width:44px" data-ck="stt">STT${colRz('stt')}</th>
-                <th data-ck="doc_no">Số Hồ sơ${colRz('doc_no')}</th>
-                <th data-ck="stage">Trạng thái / Bộ phận${colRz('stage')}</th>
-                <th data-ck="contractor">Hợp đồng / Nhà thầu${colRz('contractor')}</th>
-                <th data-ck="doc_type">Loại Hồ sơ${colRz('doc_type')}</th>
-                <th class="num" title="Giá trị đề nghị (VNĐ)" data-ck="amount">Giá trị (VNĐ)${colRz('amount')}</th>
-                <th data-ck="holder">Người đang giữ${colRz('holder')}</th>
-                ${showPostCol ? `<th data-ck="post">5. Hậu kiểm${colRz('post')}</th>` : ''}
+                <th data-ck="doc_no">Số Hồ sơ${hfBtn(hoDef('doc_no'), cf)}${colRz('doc_no')}</th>
+                <th data-ck="stage">Trạng thái / Bộ phận${hfBtn(hoDef('stage'), cf)}${colRz('stage')}</th>
+                <th data-ck="contractor">Hợp đồng / Nhà thầu${hfBtn(hoDef('contractor'), cf)}${colRz('contractor')}</th>
+                <th data-ck="doc_type">Loại Hồ sơ${hfBtn(hoDef('doc_type'), cf)}${colRz('doc_type')}</th>
+                <th class="num" title="Giá trị đề nghị (VNĐ)" data-ck="amount">Giá trị (VNĐ)${hfBtn(hoDef('scope'), cf)}${colRz('amount')}</th>
+                <th data-ck="holder">Người đang giữ${hfBtn(hoDef('holder'), cf)}${colRz('holder')}</th>
+                ${showPostCol ? `<th data-ck="post">5. Hậu kiểm${hfBtn(hoDef('post'), cf)}${colRz('post')}</th>` : ''}
                 <th data-ck="date">Ngày nộp${colRz('date')}</th>
               </tr>
               <tr class="flt-row">
@@ -16097,6 +16176,16 @@ th { font-weight: 600; }
     $$('[data-psub]', v).forEach(btn => btn.onclick = () => { S.postSub = btn.dataset.psub; renderHandoverView(v); });
 
     { const hw = $('#hoWrap', v); if (hw) { colWApply(hw, 'ho'); colWBind(hw, 'ho'); } }
+    // Phễu lọc trên tiêu đề (máy tính): chọn giá trị / gõ tìm gần đúng → cập nhật danh sách + dòng "Đang lọc"
+    const hoPool = (k) => { const old = S.colFilters[k]; S.colFilters[k] = ''; try { return getFiltered(); } finally { S.colFilters[k] = old; } };
+    const hoSync = () => {
+      Object.keys(S.colFilters).forEach(k => { const el = $(`[data-cf="${k}"]`, v); if (el && el.value !== (S.colFilters[k] || '')) { el.value = S.colFilters[k] || ''; el.classList.toggle('has-val', !!String(el.value).trim()); } });
+      const tg = $('#hoFltTgl', v);
+      if (tg) { const n = Object.entries(S.colFilters).filter(([k, x]) => k !== 'q' && String(x || '').trim()).length; tg.innerHTML = `Bộ lọc${n ? ` <b class="ms-cnt">${n}</b>` : ''}`; }
+      drawRows();
+      hfBind($('#hoWrap', v), $('#hoHfChips', v), hoDefs, hoPool, S.colFilters, hoSync);
+    };
+    hfBind($('#hoWrap', v), $('#hoHfChips', v), hoDefs, hoPool, S.colFilters, hoSync);
     hfAttachSug($('input[data-cf="q"]', v), () => hfPairs(vis, [r => r.doc_no, r => r.contractor, r => r.contract, r => r.contract_name, r => anonActor(r.holder) || r.holder]));
     // Gợi ý khi gõ ở hàng lọc của bảng Giao nhận
     const HO_SUG = {
@@ -18169,7 +18258,8 @@ th { font-weight: 600; }
       if (F.cat && d.category !== F.cat) return false;
       if (F.q) {
         const hay = [d.contractor, d.contract, d.category, d.title, d.ref_no, d.link, d.pdf ? d.pdf.name : '', (d.images || []).map(i => i.name).join(' '), d.location, d.note].join(' ');
-        if (!norm(hay).includes(norm(F.q))) return false;
+        const fl = (x) => norm(x).replace(/[^a-z0-9]+/g, ' ').trim();
+        if (!norm(hay).includes(norm(F.q)) && !fl(hay).includes(fl(F.q))) return false;
       }
       return true;
     };
@@ -18980,7 +19070,15 @@ th { font-weight: 600; }
 
     // Ô tìm kiếm: chỉ vẽ lại khi ngừng gõ để không mất con trỏ
     let qTimer = null;
-    hfAttachSug($('#arcQ', v), () => hfPairs(allDocs, [d => d.contractor, d => d.contract, d => d.title, d => d.ref_no, d => d.pdf ? d.pdf.name : '']));
+    // Gợi ý: tài liệu đã lưu kho + Nhà thầu / Hợp đồng có trong hệ thống (chưa có tài liệu vẫn gợi ý)
+    hfAttachSug($('#arcQ', v), () => {
+      const pairs = hfPairs(allDocs, [d => d.contractor, d => d.contract, d => d.title, d => d.ref_no, d => d.pdf ? d.pdf.name : '']);
+      const has = new Set(pairs.map(x => norm(x[0])));
+      const add = (x) => { x = String(x || '').replace(/\s+/g, ' ').trim(); if (x && !has.has(norm(x))) { has.add(norm(x)); pairs.push([x, 0]); } };
+      DB.contractors.filter(c => aid === ALL_BOARDS_ID || !c.board_id || Number(c.board_id) === Number(aid)).forEach(c => add(c.company || c.name));
+      visibleRecords().forEach(r => { add(r.contractor); add(r.contract); });
+      return pairs;
+    }, { zero: 'chưa có tài liệu' });
     $('#arcQ', v).oninput = (e) => {
       clearTimeout(qTimer);
       const val = e.target.value;
