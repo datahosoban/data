@@ -52,6 +52,12 @@ function makePgStore(url) {
         [key, value]);
       return r.rows[0].updated_at.toISOString();
     },
+    async setKV2(k1, v1, k2, v2) {
+      const r = await pool.query(
+        `INSERT INTO app_storage (key,value,updated_at) VALUES ($1,$2,NOW()),($3,$4,NOW())
+         ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=NOW() RETURNING updated_at`, [k1, v1, k2, v2]);
+      return r.rows[0].updated_at.toISOString();
+    },
     async getFile(key) {
       const r = await pool.query('SELECT name,mime_type,data FROM app_files WHERE key=$1', [key]);
       return r.rows[0] || null;
@@ -63,6 +69,8 @@ function makePgStore(url) {
         [key, name, mime, size, data]);
     },
     async delFile(key) { await pool.query('DELETE FROM app_files WHERE key=$1', [key]); },
+    async listFiles() { return (await pool.query("SELECT key, octet_length(data) AS size FROM app_files WHERE key NOT LIKE 'chat.%' ORDER BY key")).rows.map((r) => ({ key: r.key, size: Number(r.size) || 0 })); }, // không gồm ảnh trong tin nhắn (không sao lưu)
+    async listChatFiles() { return (await pool.query("SELECT key, name AS owner FROM app_files WHERE key LIKE 'chat.%'")).rows; },
     async getSession(token) {
       const r = await pool.query('SELECT actor,expires_at FROM app_sessions WHERE token=$1', [token]);
       if (!r.rows[0]) return null;
@@ -86,9 +94,12 @@ function makeMemStore() {
     async init() {},
     async getKV(k) { return kv.has(k) ? { value: kv.get(k).value, updated_at: kv.get(k).t } : null; },
     async setKV(k, v) { const t = new Date().toISOString(); kv.set(k, { value: v, t }); return t; },
+    async setKV2(k1, v1, k2, v2) { await this.setKV(k1, v1); return this.setKV(k2, v2); },
     async getFile(k) { return files.get(k) || null; },
     async setFile(k, name, mime, size, data) { files.set(k, { name, mime_type: mime, size, data }); },
     async delFile(k) { files.delete(k); },
+    async listFiles() { return [...files].filter(([k]) => !k.startsWith('chat.')).map(([key, f]) => ({ key, size: f.size })); },
+    async listChatFiles() { return [...files].filter(([k]) => k.startsWith('chat.')).map(([key, f]) => ({ key, owner: f.name })); },
     async getSession(t) { const s = sess.get(t); if (!s) return null; if (s.exp < Date.now()) { sess.delete(t); return null; } return s.actor; },
     async setSession(t, actor, exp) { sess.set(t, { actor, exp: new Date(exp).getTime() }); },
     async delSession(t) { sess.delete(t); }
@@ -115,10 +126,7 @@ function parseCookies(req) {
   return out;
 }
 
-async function loadDB() {
-  const row = await store.getKV(DB_KEY);
-  let db;
-  if (row && row.value) { try { db = JSON.parse(row.value); } catch (_) { db = null; } }
+function normDB(db) {
   if (!db || typeof db !== 'object') db = { boards: [], users: [], contractors: [], records: [], chats: { msgs: [], reads: {}, groups: [] }, logs: [], nextId: 1000 };
   if (!db.chats || typeof db.chats !== 'object') db.chats = { msgs: [], reads: {}, groups: [] };
   if (!Array.isArray(db.chats.msgs)) db.chats.msgs = [];
@@ -128,6 +136,13 @@ async function loadDB() {
   // drawings = Bản vẽ phát hành (Sổ tiếp nhận + nhật ký phát hành, Hành chính nhập từ Excel)
   ['users', 'contractors', 'records', 'boards', 'archives', 'audit', 'packages', 'settlements', 'gencons', 'investors', 'drawings'].forEach((k) => { if (!Array.isArray(db[k])) db[k] = []; });
   if (!Number.isFinite(Number(db.seq))) db.seq = 0;
+  return db;
+}
+async function loadDB() {
+  const row = await store.getKV(DB_KEY);
+  let db;
+  if (row && row.value) { try { db = JSON.parse(row.value); } catch (_) { db = null; } }
+  db = normDB(db);
   indexDB(db);
   return db;
 }
@@ -172,7 +187,10 @@ async function reserveIds(db, n) { // gọi bên trong withLock
   await store.setKV(ID_KEY, String(start + n));
   return start;
 }
-async function saveDB(db) { const t = await store.setKV(DB_KEY, JSON.stringify(db)); indexDB(db); return t; }
+async function saveDB(db, e2e) { // e2e: lưu kèm khóa tin nhắn trong cùng một lệnh
+  const v = JSON.stringify(db), t = e2e ? await store.setKV2(DB_KEY, v, E2E_KEY, JSON.stringify(e2e)) : await store.setKV(DB_KEY, v);
+  indexDB(db); return t;
+}
 
 // Băm mọi mật khẩu đang để trần (chạy 1 lần lúc khởi động, và sau mọi lần ghi có mật khẩu mới)
 async function hashPlainPasswords(db) {
@@ -311,24 +329,57 @@ async function presDB() {
 // ====================================================================
 // 3. LỌC DỮ LIỆU KHI ĐỌC — mỗi vai chỉ nhận đúng phần được xem, không có mật khẩu
 // ====================================================================
-function stripPwUser(u) { const { password, ...rest } = u; return rest; }
+// pw_new = mật khẩu do người tạo tài khoản đặt, chủ tài khoản chưa tự đổi; pw_at = lần đổi gần nhất; pw_ask = lần gần nhất bấm "Để sau"
+function stripPwUser(u) { const { password, pw_new, pw_at, pw_ask, ...rest } = u; return rest; }
+const PW_REMIND_MS = 60 * 864e5; // nhắc đổi mật khẩu 60 ngày 1 lần
+const pwDue = (a) => !!a.pw_at && Date.now() - Math.max(Number(a.pw_at) || 0, Number(a.pw_ask) || 0) >= PW_REMIND_MS;
 function threadHasKey(tid, key) {
   // DM dạng 'dm:a|b' chứa 2 khóa; nhóm 'grp:...' không theo dạng này
   return String(tid).startsWith('dm:') && String(tid).slice(3).split('|').includes(key);
 }
-function scopeChats(db, actor, isAdmin) {
-  const me = actorKey(actor);
-  const groups = (db.chats.groups || []).filter((g) => isAdmin || (Array.isArray(g.members) && g.members.includes(me)));
+// ---- TIN NHẮN MÃ HÓA ĐẦU CUỐI ----
+// Mỗi tài khoản có 1 cặp khóa tạo trên trình duyệt. Máy chủ chỉ giữ khóa công khai và khóa riêng ĐÃ BỌC bằng mật khẩu.
+// Tin nhắn: { e: khóa tạm, n: iv, c: nội dung mã hóa, to: người tham gia lúc gửi, k: { tài khoản: [mã khóa, khóa tin đã bọc, khóa tạm riêng?] } }
+const E2E_KEY = DB_KEY + ':e2e';
+const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
+const isB64 = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= max && B64.test(v);
+const okEnv = (a) => Array.isArray(a) && /^[a-f0-9]{16}$/.test(String(a[0])) && isB64(a[1], 80) && (a[2] === undefined || a[2] === null || isB64(a[2], 100));
+const cleanCipher = (s) => (isB64(s.e, 100) && isB64(s.n, 24) && isB64(s.c, 16000) && s.k && typeof s.k === 'object' ? { e: s.e, n: s.n, c: s.c } : null);
+const cleanWrap = (w) => (w && isB64(w.s, 64) && isB64(w.n, 24) && isB64(w.c, 600) && Number(w.i) >= 100000 && Number(w.i) <= 5000000 ? { s: w.s, n: w.n, c: w.c, i: Number(w.i) } : null);
+async function e2eAll() { const r = await store.getKV(E2E_KEY); try { return (r && r.value && JSON.parse(r.value)) || {}; } catch (_) { return {}; } }
+const inBoardChat = (u, bid) => u.role === 'admin' || Number(u.board_id) === bid || (u.role === 'admin_sub' && !(Number(u.board_id) > 0));
+// Người tham gia một cuộc trò chuyện (tài khoản còn tồn tại, không bị khóa)
+function chatParts(db, tid, from) {
+  const live = (k) => { const id = Number(k.slice(2)), a = (k[0] === 'c' ? db.contractors : db.users).find((x) => x && Number(x.id) === id); return !!a && a.status !== 'locked'; };
+  let ks = [];
+  if (tid.startsWith('dm:')) ks = tid.slice(3).split('|');
+  else if (tid.startsWith('g:')) { const g = (db.chats.groups || []).find((x) => String(x.id) === tid.slice(2)); ks = (g && Array.isArray(g.members) && g.members) || []; }
+  else if (tid.startsWith('grp:')) ks = db.users.filter((u) => u && inBoardChat(u, Number(tid.slice(4)))).map((u) => 'u:' + u.id);
+  return [...new Set(ks.map(String).concat(from ? [from] : []))].filter((k) => /^[uc]:\d+$/.test(k) && live(k));
+}
+// Khóa công khai của những người mà tài khoản này có thể nhắn
+async function pubKeys(db, actor) {
+  const E = await e2eAll(), me = actorKey(actor), bid = bidOf(actor), adm = actor.type === 'staff' && actor.role === 'admin', out = {};
+  const mates = new Set([me]); (db.chats.groups || []).forEach((g) => { if (Array.isArray(g.members) && g.members.includes(me)) g.members.forEach((k) => mates.add(k)); });
+  (db.chats.msgs || []).forEach((m) => { if (threadHasKey(m.tid, me)) String(m.tid).slice(3).split('|').forEach((k) => mates.add(k)); });
+  for (const u of db.users) { const k = 'u:' + u.id; if (E[k] && (adm || inBoardChat(u, bid) || mates.has(k))) out[k] = [E[k].kid, E[k].pub]; }
+  for (const c of db.contractors) { const k = 'c:' + c.id; if (E[k] && (adm || mates.has(k) || (actor.type === 'staff' && Number(c.board_id) === bid))) out[k] = [E[k].kid, E[k].pub]; }
+  return out;
+}
+function scopeChats(db, actor) {
+  const me = actorKey(actor), bid = Number(actor.boardId), adm = actor.type === 'staff' && actor.role === 'admin';
+  const groups = (db.chats.groups || []).filter((g) => Array.isArray(g.members) && g.members.includes(me));
   const groupTids = new Set(groups.map((g) => 'g:' + g.id));
-  const grpTid = 'grp:' + Number(actor.boardId); // nhóm chung của Ban: chỉ cán bộ Ban đó (Nhà thầu không nhận)
-  const msgs = (db.chats.msgs || []).filter((m) => {
-    if (isAdmin) return true;
-    const t = String(m.tid);
-    if (t.startsWith('dm:')) return threadHasKey(t, me);
-    if (t.startsWith('grp:')) return actor.type === 'staff' && t === grpTid;
-    if (t.startsWith('g:')) return groupTids.has(t);
-    return false;
-  });
+  const inThread = (t) => (t.startsWith('dm:') ? threadHasKey(t, me) : t.startsWith('grp:') ? actor.type === 'staff' && (adm || Number(t.slice(4)) === bid) : groupTids.has(t));
+  const msgs = [];
+  for (const m of db.chats.msgs || []) {
+    if (!inThread(String(m.tid))) continue;
+    if (!m.c) { msgs.push(m); continue; }
+    if (!m.to.includes(me)) continue; // vào nhóm sau khi tin đã gửi: không nhận tin cũ
+    const { to, k, ...o } = m;
+    if (k[me]) { o.k = { [me]: k[me] }; const need = to.filter((w) => !k[w]); if (need.length) o.need = need; } // need: người tham gia chưa có khóa lúc gửi
+    msgs.push(o);
+  }
   // Mốc đã đọc: gửi của mình + của người khác trong cùng cuộc trò chuyện (để hiện "Đã xem")
   const tids = new Set(msgs.map((m) => String(m.tid)));
   const reads = {};
@@ -341,18 +392,62 @@ function scopeChats(db, actor, isAdmin) {
   }
   const hidden = {}; if (db.chats.hidden && db.chats.hidden[me]) hidden[me] = db.chats.hidden[me];
   const pins = {}; if (db.chats.pins && db.chats.pins[me]) pins[me] = db.chats.pins[me];
-  return { msgs, reads, groups, hidden, pins };
+  const parts = {}; // người trong Nhóm chung của Ban (chỉ mã tài khoản, để trình duyệt biết mã hóa cho ai)
+  if (actor.type === 'staff') for (const b of db.boards) if (b && (adm || Number(b.id) === bid)) parts['grp:' + b.id] = chatParts(db, 'grp:' + b.id);
+  return { msgs, reads, groups, hidden, pins, parts };
+}
+// Mã hóa phía máy chủ: CHỈ dùng 1 lần cho tin chữ thường có từ bản cũ, xong thì bỏ hẳn chữ thường
+async function sealText(m, to, E) {
+  const S = crypto.webcrypto.subtle, b = (x) => Buffer.from(x).toString('base64'), te = new TextEncoder();
+  const eph = await S.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const ePub = Buffer.from(await S.exportKey('raw', eph.publicKey)), cek = crypto.randomBytes(32), iv = crypto.randomBytes(12);
+  const ck = await S.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
+  const c = await S.encrypt({ name: 'AES-GCM', iv, additionalData: te.encode(m.tid + '|' + m.from + '|' + m.id) }, ck, te.encode(String(m.text)));
+  const k = {};
+  for (const w of to) if (E[w]) {
+    const pub = await S.importKey('raw', Buffer.from(E[w].pub, 'base64'), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+    const hk = await S.importKey('raw', await S.deriveBits({ name: 'ECDH', public: pub }, eph.privateKey, 256), 'HKDF', false, ['deriveKey']);
+    const kek = await S.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: ePub, info: te.encode('gnhs1|' + m.id + '|' + w) }, hk, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+    k[w] = [E[w].kid, b(await S.encrypt({ name: 'AES-GCM', iv: new Uint8Array(12) }, kek, cek))];
+  }
+  return { e: b(ePub), n: b(iv), c: b(c), to, k };
+}
+// Tin cũ: mã hóa khi mọi người tham gia đã có khóa, hoặc sau 7 ngày thì chỉ cần 1 người có khóa (người đó mở khóa giúp những người còn lại)
+async function sealOld(db) {
+  const old = (db.chats.msgs || []).filter((m) => m && !m.sys && !m.c && !m.recalled);
+  if (!old.length) return false;
+  const E = await e2eAll(), late = db.e2e_at && Date.now() - db.e2e_at > 7 * 864e5; let ch = false;
+  for (const m of old) {
+    const to = chatParts(db, String(m.tid));
+    if (!to.length) { m.recalled = true; m.text = ''; ch = true; continue; }
+    if (!(late ? to.some((w) => E[w]) : to.every((w) => E[w]))) continue;
+    const x = await sealText(m, to, E); delete m.text; Object.assign(m, x); ch = true;
+  }
+  return ch;
+}
+const CHAT_FILE = /^chat\.\d{13}\.[a-f0-9]{24}$/; // ảnh trong tin nhắn: chat.<lúc tải lên>.<ngẫu nhiên>
+const chatFilesOf = (db) => { const r = new Set(); for (const m of db.chats.msgs || []) if (m && m.f) m.f.forEach((x) => r.add(x)); return r; };
+// Xóa hẳn ảnh của những tin không còn (gọi sau khi đã lưu dữ liệu)
+async function dropChatFiles(before, db) { const now = chatFilesOf(db); for (const k of before) if (!now.has(k)) await store.delFile(k); }
+// Ảnh tải lên mà không gửi: dọn sau 1 ngày
+async function sweepChatFiles(db) { const used = chatFilesOf(db); for (const f of await store.listChatFiles()) if (!used.has(f.key) && Date.now() - Number(f.key.split('.')[1]) > 864e5) await store.delFile(f.key); }
+function chatDrop(db, test) {
+  const gone = db.chats.gone = db.chats.gone || {}, now = Date.now(); let n = 0;
+  db.chats.msgs = db.chats.msgs.filter((m) => { if (!test(m)) return true; gone[m.id] = [now, m.from]; n++; return false; });
+  for (const id of Object.keys(gone)) if (now - gone[id][0] > 60 * 864e5) delete gone[id]; // chỉ nhớ mã số để máy còn bản cũ không gửi lại
+  return n;
 }
 
 const BID_ROLES = ['admin', 'admin_sub', 'qs_staff', 'qs_mgr', 'mgmt', 'mgmt_deputy']; // trùng với BID_ROLES trong index.html
 function filterDB(db, actor) {
-  const out = clone(db);
+  const out = clone(Object.assign({}, db, { chats: null }));
   const isAdmin = actor.type === 'staff' && actor.role === 'admin';
 
   if (isAdmin) {
     out.users = db.users.map(stripPwUser);
     out.contractors = db.contractors.map(stripPwUser);
-    // admin thấy mọi thứ (đã bỏ mật khẩu)
+    out.chats = scopeChats(db, actor); // tin nhắn: Admin cũng chỉ nhận cuộc trò chuyện mình tham gia
+    // admin thấy mọi thứ còn lại (đã bỏ mật khẩu)
     return out;
   }
 
@@ -382,7 +477,7 @@ function filterDB(db, actor) {
     out.gencons = (db.gencons || []).filter((x) => Number(x.board_id) === bid);
     out.investors = (db.investors || []).filter((x) => Number(x.board_id) === bid);
     out.drawings = (db.drawings || []).filter((x) => Number(x.board_id) === bid);
-    out.chats = scopeChats(db, actor, false);
+    out.chats = scopeChats(db, actor);
     return out;
   }
 
@@ -402,7 +497,7 @@ function filterDB(db, actor) {
   const brd = db.boards.find((b) => Number(b.id) === bid);
   out.gencons = (brd && brd.gc_public && brd.gc_public.on) ? (db.gencons || []).filter((x) => Number(x.board_id) === bid) : [];
   out.investors = (brd && brd.inv_public && brd.inv_public.on) ? (db.investors || []).filter((x) => Number(x.board_id) === bid) : []; // Chủ đầu tư: khóa riêng (mặc định chỉ nội bộ xem)
-  out.chats = scopeChats(db, actor, false);
+  out.chats = scopeChats(db, actor);
   return out;
 }
 
@@ -556,7 +651,13 @@ async function mergeList(fullArr, subArr, ctx, o) {
 // Admin / Hành chính đặt lại mật khẩu cho tài khoản: client gửi mật khẩu mới dạng chữ thường (chưa băm)
 const isNewPlainPw = async (s, f) => !!(s && s.password && !isHashed(s.password) && String(s.password).length >= 6
   && !(await bcrypt.compare(String(s.password), String((f && f.password) || ''))));
-const pwFrom = async (s, f) => (await isNewPlainPw(s, f)) ? bcrypt.hash(String(s.password), 10) : f.password;
+// self: người tự đặt lại mật khẩu của chính mình thì không cần đề xuất đổi
+async function setPw(m, s, f, self) {
+  const fresh = await isNewPlainPw(s, f);
+  m.password = fresh ? await bcrypt.hash(String(s.password), 10) : f.password;
+  ['pw_new', 'pw_at', 'pw_ask'].forEach((k) => { if (f[k] !== undefined) m[k] = f[k]; else delete m[k]; });
+  if (fresh) { m.pw_at = Date.now(); delete m.pw_ask; if (self) delete m.pw_new; else m.pw_new = true; }
+}
 
 // Dòng nhật ký do người không phải Admin chính gửi: ghi đúng tên người đang đăng nhập; dữ liệu "khôi phục" chỉ nhận loại người đó được xóa
 function cleanAudit(l, actor, label, bid) {
@@ -691,7 +792,7 @@ async function mergeDB(full, sub, actor, ctx) {
   if (canManageUsers && Array.isArray(sub.users)) {
     const inScope = (u) => !!u && (isAdmin || Number(u.board_id) === bid);
     out.users = await mergeList(full.users, sub.users, ctx, {
-      ignore: ['password'],
+      ignore: ['password', 'pw_new', 'pw_at', 'pw_ask'],
       force: isNewPlainPw,
       noRevive: !isAdmin,
       // Tài khoản ẩn không gửi xuống client (trừ chính mình) → không cho client sửa/xóa, tránh xóa nhầm khi lưu
@@ -701,7 +802,7 @@ async function mergeDB(full, sub, actor, ctx) {
         m.username = u.username; // không đổi tên đăng nhập
         if (!isAdmin) { m.role = u.role; m.board_id = u.board_id; }
         if (['admin', 'admin_sub'].includes(m.role)) m.hidden = true;
-        m.password = await pwFrom(s, u); // giữ hash cũ, trừ khi được đặt mật khẩu mới
+        await setPw(m, s, u, Number(u.id) === Number(actor.userId)); // giữ hash cũ, trừ khi được đặt mật khẩu mới
         return m;
       },
       onNew: async (s) => {
@@ -713,6 +814,7 @@ async function mergeDB(full, sub, actor, ctx) {
         if (!isAdmin) { m.board_id = bid; if (['admin', 'admin_sub'].includes(m.role)) return null; } // Hành chính không tạo được tài khoản Admin
         if (['admin', 'admin_sub'].includes(m.role)) m.hidden = true; // tài khoản Admin luôn ẩn
         m.password = (s.password && !isHashed(s.password)) ? await bcrypt.hash(String(s.password), 10) : (s.password || await bcrypt.hash(DEF_PW, 10));
+        m.pw_new = true; m.pw_at = Date.now(); delete m.pw_ask;
         return m;
       }
     });
@@ -731,16 +833,17 @@ async function mergeDB(full, sub, actor, ctx) {
   if (canManageCtr && Array.isArray(sub.contractors)) {
     const inScope = (c) => !!c && (isAdmin || Number(c.board_id) === bid);
     out.contractors = await mergeList(full.contractors, sub.contractors, ctx, {
-      ignore: ['password'],
+      ignore: ['password', 'pw_new', 'pw_at', 'pw_ask'],
       force: isNewPlainPw,
       noRevive: !isAdmin,
       canWrite: inScope,
-      onUpdate: async (s, c) => { const m = clone(s); if (!isAdmin) m.board_id = c.board_id; m.password = await pwFrom(s, c); return m; },
+      onUpdate: async (s, c) => { const m = clone(s); if (!isAdmin) m.board_id = c.board_id; await setPw(m, s, c, false); return m; },
       onNew: async (s) => {
         const un = lc(s.username);
         if (!un || full.users.some((x) => lc(x.username) === un) || full.contractors.some((x) => lc(x.username) === un && Number(x.id) !== Number(s.id))) return null; // trùng tên đăng nhập
         const m = clone(s); if (!isAdmin) m.board_id = bid;
         m.password = (s.password && !isHashed(s.password)) ? await bcrypt.hash(String(s.password), 10) : (s.password || await bcrypt.hash(DEF_PW, 10));
+        m.pw_new = true; m.pw_at = Date.now(); delete m.pw_ask;
         return m;
       }
     });
@@ -769,24 +872,31 @@ async function mergeDB(full, sub, actor, ctx) {
       if (t.startsWith('grp:')) return actor.type === 'staff' && (isAdmin || Number(t.slice(4)) === bid);
       return false;
     };
-    const cleanMsg = (s, id) => Object.assign(clone(s), { id, from: me, text: String(s.text == null ? '' : s.text).slice(0, 4000) });
-    const result = (full.chats.msgs || []).map((m) => {
-      if (m.from === me) { const s = subMsgById.get(String(m.id)); if (s && s.from === me) return Object.assign(cleanMsg(s, m.id), { tid: m.tid, ts: m.ts }); }
-      return m;
-    });
+    // Tin đã gửi không sửa được. Tin mới: phải là bản mã hóa (máy chủ không nhận chữ thường), trừ dòng thông báo của nhóm
+    const E = await e2eAll(), result = (full.chats.msgs || []).slice(), gone = full.chats.gone || {};
     for (const s of subMsgById.values()) {
-      if (s.from === me && !fullMsgById.has(String(s.id)) && canPost(String(s.tid))) result.push(cleanMsg(s, s.id));
+      if (s.from !== me || fullMsgById.has(String(s.id)) || (gone[s.id] && gone[s.id][1] === me) || !canPost(String(s.tid))) continue;
+      const id = Number(s.id); if (!Number.isSafeInteger(id) || id <= 0 || id >= ctx.idMax) continue;
+      const base = { id, tid: String(s.tid), from: me, by: String(s.by || '').slice(0, 120), ts: Math.min(Number(s.ts) || Date.now(), Date.now() + 60000) };
+      if (s.sys) { result.push(Object.assign(base, { text: String(s.text || '').slice(0, 1000), sys: true })); continue; }
+      const c = cleanCipher(s);
+      if (!c) { ctx.oldPage = true; continue; }
+      if (s.reply && Number.isSafeInteger(Number(s.reply))) base.reply = Number(s.reply);
+      const to = chatParts(Object.assign({}, full, { chats: Object.assign({}, full.chats, { groups: (full.chats.groups || []).concat((Array.isArray(sub.chats.groups) ? sub.chats.groups : []).filter((g) => g && g.created_by === me && !(full.chats.groups || []).some((x) => String(x.id) === String(g.id)))) }) }), base.tid, me);
+      const k = {}; for (const w of to) if (okEnv(s.k[w]) && E[w] && E[w].kid === s.k[w][0]) k[w] = s.k[w].slice(0, 3);
+      if (!k[me]) { ctx.badKey = true; continue; }
+      // Ảnh kèm theo (đã mã hóa, tải lên trước): chỉ nhận file do chính mình tải và chưa thuộc tin nào
+      const fs = (Array.isArray(s.f) ? s.f : []).slice(0, 10).map(String).filter((x) => CHAT_FILE.test(x));
+      if (fs.length) {
+        if (!ctx.chatFiles) { ctx.chatFiles = new Map((await store.listChatFiles()).map((x) => [x.key, x.owner])); for (const m of full.chats.msgs) if (m.f) m.f.forEach((x) => ctx.chatFiles.delete(x)); }
+        const f = [...new Set(fs)].filter((x) => ctx.chatFiles.get(x) === me); f.forEach((x) => ctx.chatFiles.delete(x));
+        if (f.length) base.f = f;
+      }
+      result.push(Object.assign(base, c, { to, k }));
     }
     out.chats.msgs = result;
     out.chats.reads = clone(full.chats.reads || {});
     if (sub.chats.reads && sub.chats.reads[me] && typeof sub.chats.reads[me] === 'object') out.chats.reads[me] = sub.chats.reads[me];
-    // Admin "xem thử" dưới tên tài khoản khác: ghi được mốc đã đọc của tài khoản đang xem thử
-    if (isAdmin && sub.chats.reads && typeof sub.chats.reads === 'object') {
-      for (const [k, o] of Object.entries(sub.chats.reads)) {
-        if (k === me || !o || typeof o !== 'object' || !/^[uc]:\d+$/.test(k)) continue;
-        out.chats.reads[k] = Object.assign({}, out.chats.reads[k] || {}, o);
-      }
-    }
     // Ẩn / ghim cuộc trò chuyện: riêng từng người
     for (const f of ['hidden', 'pins']) {
       out.chats[f] = clone(full.chats[f] || {});
@@ -891,7 +1001,7 @@ const jsonBody = express.json({ limit: '50mb' });   // chỉ dùng SAU khi đã 
 const needAuth = h(async (req, res, next) => {
   const a = await getActor(req);
   if (!a) return res.status(401).json({ error: 'auth', message: 'Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại.' });
-  if (a.mc) return res.status(403).json({ error: 'must_change', message: 'Cần đổi mật khẩu mặc định trước khi sử dụng.' });
+  if (a.mc) return res.status(403).json({ error: 'must_change', message: 'Cần đổi mật khẩu mặc định trước khi sử dụng. Nếu không thấy ô đổi mật khẩu: trang đang là bản cũ, hãy nhấn Ctrl + F5 rồi đăng nhập lại (trên Railway cần thay cả file index.html).' });
   req.actor = a; next();
 });
 
@@ -916,14 +1026,14 @@ app.post('/api/login', smallJson, h(async (req, res) => {
     return res.status(401).json(wantCtr ? { error: 'staff_tab', message: 'Đây là tài khoản nội bộ Ban QLDA. Vui lòng chuyển sang tab "Nhân sự Ban".' } : { error: 'ctr_tab', message: 'Đây là tài khoản Nhà thầu độc lập. Vui lòng chuyển sang tab "Nhà thầu (Độc lập)".' });
   }
   if (acc.status === 'locked') return res.status(403).json({ error: 'locked', message: wantCtr ? 'Tài khoản tổng của Nhà thầu này đang bị tạm khóa.' : 'Tài khoản đang bị tạm khóa.' });
-  const mc = isEasyPw(password, acc.username), pv = pwMark(acc.password);
+  const mc = isEasyPw(password, acc.username), sg = mc ? '' : (acc.pw_new ? 'new' : (pwDue(acc) ? 'old' : '')), days = acc.pw_at ? Math.floor((Date.now() - acc.pw_at) / 864e5) : 0, pv = pwMark(acc.password);
   if (wantCtr) {
     const c = acc;
     if (boardId != null && boardId !== '' && Number(c.board_id) !== Number(boardId)) return res.status(403).json({ error: 'board', message: `Tài khoản "@${c.username}" không thuộc Ban QLDA đã chọn.` });
     await newSession(req, res, { type: 'contractor', contractorId: c.id, boardId: Number(c.board_id), actorId: null, pv, mc });
     await presTouch({ type: 'contractor', contractorId: c.id }, true);
     const cb = db.boards.find((b) => Number(b.id) === Number(c.board_id));
-    return res.json({ ok: true, needActor: true, mustChange: mc, contractor: stripPwUser(c), board: cb ? { id: cb.id, name: cb.name } : null });
+    return res.json({ ok: true, e2e: (await e2eAll())['c:' + c.id] || null, needActor: true, mustChange: mc, suggestChange: sg, pwDays: days, epoch: db.epoch, contractor: stripPwUser(c), board: cb ? { id: cb.id, name: cb.name } : null });
   }
   const u = acc;
   const freeBoard = u.role === 'admin_sub' && !(Number(u.board_id) > 0); // Admin phụ chưa gán Ban: chọn Ban sau khi đăng nhập
@@ -932,7 +1042,7 @@ app.post('/api/login', smallJson, h(async (req, res) => {
   const boardScope = u.role === 'admin' ? (Number(boardId) || Number((db.boards[0] || {}).id) || null) : (freeBoard ? (Number(boardId) || null) : Number(u.board_id));
   await newSession(req, res, { type: 'staff', userId: u.id, role: u.role, boardId: boardScope, pv, mc });
   await presTouch({ type: 'staff', userId: u.id }, true);
-  return res.json({ ok: true, needActor: false, mustChange: mc, user: stripPwUser(u) });
+  return res.json({ ok: true, e2e: (await e2eAll())['u:' + u.id] || null, needActor: false, mustChange: mc, suggestChange: sg, pwDays: days, user: stripPwUser(u) });
 }));
 
 // --- Đổi Ban làm việc của phiên: Admin chính, hoặc Admin phụ chưa được gán Ban ---
@@ -1022,7 +1132,7 @@ app.get('/api/db', needAuth, h(async (req, res) => {
     const db = await loadDB();
     const row = await store.getKV(DB_KEY);
     const f = filterDB(db, req.actor);
-    f.nextId = await reserveIds(db, ID_BLOCK);
+    f.nextId = await reserveIds(db, ID_BLOCK); f.chats.keys = await pubKeys(db, req.actor);
     return { db: f, updated_at: row ? row.updated_at : null };
   });
   res.json(out);
@@ -1032,16 +1142,22 @@ app.get('/api/db', needAuth, h(async (req, res) => {
 app.post('/api/save', needAuth, jsonBody, h(async (req, res) => {
   const out = await withLock(async () => {
     const full = await loadDB();
+    if (String((req.body && req.body.db && req.body.db.epoch) || '') !== String(full.epoch || '')) return null; // trang mở từ trước lần khôi phục dữ liệu
     const idStart = await reserveIds(full, 1000);
     let k = 0;
     const ctx = { newId: () => idStart + (k++), idMax: idStart + 1000 };
     const merged = await mergeDB(full, req.body && req.body.db, req.actor, ctx);
+    if (ctx.oldPage || ctx.badKey) return { old: ctx.oldPage ? 1 : 2 };
     await hashPlainPasswords(merged);
     const updated_at = await saveDB(merged);
+    await dropChatFiles(chatFilesOf(full), merged); // xóa nhóm → xóa cả ảnh
     const f = filterDB(merged, req.actor);
-    f.nextId = await reserveIds(merged, ID_BLOCK);
+    f.nextId = await reserveIds(merged, ID_BLOCK); f.chats.keys = await pubKeys(merged, req.actor);
     return { ok: true, db: f, updated_at, conflicts: ctx.conflicts || 0 };
   });
+  if (out && out.old === 2) return res.status(409).json({ error: 'e2e_key', message: 'Khóa tin nhắn của tài khoản đã đổi ở thiết bị khác. Vui lòng đăng xuất rồi đăng nhập lại.' });
+  if (out && out.old) return res.status(409).json({ error: 'old_page', message: 'Trang đang mở là bản cũ, chưa mã hóa được tin nhắn. Hãy nhấn Ctrl + F5 để tải bản mới.' });
+  if (!out) return res.status(409).json({ error: 'restored', message: 'Dữ liệu vừa được Admin khôi phục. Trang sẽ tải lại.' });
   res.json(out);
 }));
 
@@ -1049,7 +1165,7 @@ app.post('/api/save', needAuth, jsonBody, h(async (req, res) => {
 app.post('/api/change-password', smallJson, h(async (req, res) => {
   const actor = await getActor(req);
   if (!actor) return res.status(401).json({ error: 'auth', message: 'Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại.' });
-  const { oldp, newp } = req.body || {};
+  const { oldp, newp, e2e, e2eReset } = req.body || {};
   const gate = loginGate(req, 'chg:' + actorKey(actor));
   if (!gate) return res.status(429).json(TOO_MANY);
   const r = await withLock(async () => {
@@ -1063,12 +1179,125 @@ app.post('/api/change-password', smallJson, h(async (req, res) => {
     const np = String(newp || '');
     if (np.length < 8 || np.length > 72) return { code: 400, body: { error: 'weak', message: 'Mật khẩu mới tối thiểu 8 ký tự.' } };
     if (isEasyPw(np, acc.username) || np === String(oldp)) return { code: 400, body: { error: 'weak', message: 'Mật khẩu mới quá dễ đoán hoặc trùng mật khẩu cũ. Vui lòng chọn mật khẩu khác.' } };
-    acc.password = await bcrypt.hash(np, 10);
-    await saveDB(db);
+    // Khóa đọc tin nhắn được bọc bằng mật khẩu → phải bọc lại bằng mật khẩu mới trong cùng lần đổi
+    const E = await e2eAll(), mk = E[actorKey(actor)];
+    if (mk && !e2eReset) {
+      const w = cleanWrap(e2e && e2e.wrap);
+      if (!w || String(e2e.kid) !== String(mk.kid)) return { code: 409, body: { error: 'old_page', message: 'Trang đang mở là bản cũ. Hãy nhấn Ctrl + F5 rồi đổi mật khẩu lại.' } };
+      mk.wrap = w;
+    }
+    acc.password = await bcrypt.hash(np, 10); acc.pw_at = Date.now(); delete acc.pw_new; delete acc.pw_ask;
+    await saveDB(db, mk && !e2eReset ? E : null);
     await store.setSession(sidOf(req), sessOf(Object.assign({}, actor, { pv: pwMark(acc.password), mc: false })), Date.now() + SESSION_TTL_MS);
     return { code: 200, body: { ok: true } };
   });
   res.status(r.code).json(r.body);
+}));
+
+// --- Khóa tin nhắn của chính tài khoản. Phải nhập đúng mật khẩu đang dùng ---
+async function e2eOwner(req, res) {
+  const actor = await getActor(req);
+  if (!actor) { res.status(401).json({ error: 'auth', message: 'Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại.' }); return null; }
+  if (actor.mc) { res.status(403).json({ error: 'must_change', message: 'Cần đổi mật khẩu trước.' }); return null; }
+  const gate = loginGate(req, 'chg:' + actorKey(actor));
+  if (!gate) { res.status(429).json(TOO_MANY); return null; }
+  const db = await loadDB();
+  const acc = (actor.type === 'contractor' ? db.contractors : db.users).find((x) => Number(x.id) === Number(actor.type === 'contractor' ? actor.contractorId : actor.userId));
+  if (!acc || !(await bcrypt.compare(String((req.body || {}).password || '').slice(0, 200), String(acc.password || '')))) { res.status(400).json({ error: 'pw', message: 'Mật khẩu không đúng.' }); return null; }
+  gate.ok();
+  return actorKey(actor);
+}
+app.post('/api/e2e/open', smallJson, h(async (req, res) => { const k = await e2eOwner(req, res); if (k) res.json({ e2e: (await e2eAll())[k] || null }); }));
+app.post('/api/e2e', smallJson, h(async (req, res) => {
+  const k = await e2eOwner(req, res); if (!k) return;
+  const { kid, pub, wrap, old } = req.body || {}, w = cleanWrap(wrap);
+  if (!/^[a-f0-9]{16}$/.test(String(kid)) || !isB64(pub, 100) || !w) return res.status(400).json({ error: 'key', message: 'Khóa tin nhắn không hợp lệ.' });
+  // Khóa công khai phải đúng là điểm P-256, mã khóa phải khớp
+  try { await crypto.webcrypto.subtle.importKey('raw', Buffer.from(pub, 'base64'), { name: 'ECDH', namedCurve: 'P-256' }, false, []); } catch (_) { return res.status(400).json({ error: 'key', message: 'Khóa tin nhắn không hợp lệ.' }); }
+  if (sha256(Buffer.from(pub, 'base64')).slice(0, 16) !== kid) return res.status(400).json({ error: 'key', message: 'Khóa tin nhắn không hợp lệ.' });
+  const r = await withLock(async () => {
+    const E = await e2eAll();
+    if (E[k] && E[k].kid !== old) return { e2e: E[k] }; // thiết bị khác vừa tạo khóa trước → dùng khóa đó
+    E[k] = { kid, pub, wrap: w, at: Date.now() };
+    const db = await loadDB();
+    await store.setKV(E2E_KEY, JSON.stringify(E));
+    if (await sealOld(db)) await saveDB(db);
+    return { e2e: E[k] };
+  });
+  res.json(r);
+}));
+// --- Mở khóa giúp người tham gia chưa có khóa lúc tin được gửi (trình duyệt của người đọc được tin làm việc này) ---
+app.post('/api/chat/keys', needAuth, midJson, h(async (req, res) => {
+  const me = actorKey(req.actor), items = Array.isArray(req.body && req.body.items) ? req.body.items.slice(0, 500) : [];
+  const n = await withLock(async () => {
+    const db = await loadDB(), E = await e2eAll(), by = new Map(db.chats.msgs.map((m) => [Number(m.id), m])); let c = 0;
+    for (const it of items) {
+      const m = it && by.get(Number(it.id));
+      if (!m || !m.c || !m.k[me] || !it.k || typeof it.k !== 'object') continue;
+      for (const w of m.to) if (!m.k[w] && E[w] && okEnv(it.k[w]) && it.k[w][0] === E[w].kid && it.k[w][2]) { m.k[w] = it.k[w].slice(0, 3); c++; }
+    }
+    if (c) await saveDB(db);
+    return c;
+  });
+  res.json({ ok: true, added: n });
+}));
+// --- Ảnh trong tin nhắn: trình duyệt mã hóa trước khi tải lên, máy chủ chỉ giữ dãy byte không đọc được ---
+const chatRaw = express.raw({ type: '*/*', limit: '8mb' }), chatUps = new Map(); // mỗi tài khoản tối đa 300 ảnh / giờ
+app.post('/api/chat/file', needAuth, h(async (req, res, next) => {
+  const me = actorKey(req.actor), now = Date.now(), u = (chatUps.get(me) || []).filter((t) => now - t < 36e5);
+  if (u.length >= 300) return res.status(429).json({ error: 'many', message: 'Gửi quá nhiều ảnh trong một giờ. Vui lòng thử lại sau.' });
+  u.push(now); chatUps.set(me, u); next();
+}), chatRaw, h(async (req, res) => {
+  const buf = Buffer.isBuffer(req.body) ? req.body : null;
+  if (!buf || buf.length < 17) return res.status(400).json({ error: 'empty', message: 'Ảnh trống.' });
+  const key = 'chat.' + Date.now() + '.' + crypto.randomBytes(12).toString('hex');
+  await store.setFile(key, actorKey(req.actor), 'application/octet-stream', buf.length, buf);
+  res.json({ ok: true, key });
+}));
+app.get('/api/chat/file/:key', needAuth, h(async (req, res) => {
+  const none = () => res.status(404).json({ error: 'notfound', message: 'Không tìm thấy ảnh.' });
+  const k = String(req.params.key), me = actorKey(req.actor);
+  if (!CHAT_FILE.test(k)) return none();
+  const m = (await loadDB()).chats.msgs.find((x) => x && x.f && x.f.includes(k));
+  if (!m || !m.to.includes(me)) return none();
+  const row = await store.getFile(k); if (!row || !row.data) return none();
+  res.set({ 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment', 'Cache-Control': 'private, no-store' }).send(row.data);
+}));
+// --- Xóa tin nhắn: xóa hẳn với mọi người, không giữ bản sao ---
+//     gid: cả nhóm (người lập) · ids: tin của chính mình · tid: cả cuộc trò chuyện riêng (một trong hai người)
+app.post('/api/chat/delete', needAuth, midJson, h(async (req, res) => {
+  const me = actorKey(req.actor), b = req.body || {};
+  const ids = new Set((Array.isArray(b.ids) ? b.ids : []).slice(0, 2000).map(Number)), tid = String(b.tid || '');
+  if (tid && !(tid.startsWith('dm:') && threadHasKey(tid, me))) return res.status(403).json({ error: 'forbidden', message: 'Chỉ xóa được cuộc trò chuyện riêng của mình.' });
+  const n = await withLock(async () => {
+    const db = await loadDB(), had = chatFilesOf(db);
+    if (b.gid != null) { // xóa nhóm: chỉ người lập
+      const g = db.chats.groups.find((x) => String(x.id) === String(b.gid)); if (!g || g.created_by !== me) return -1;
+      db.chats.groups = db.chats.groups.filter((x) => x !== g);
+      const n = chatDrop(db, (m) => m.tid === 'g:' + g.id);
+      await saveDB(db); await dropChatFiles(had, db);
+      return n;
+    }
+    const c = chatDrop(db, (m) => (tid ? m.tid === tid : m.from === me && !m.sys && ids.has(Number(m.id))));
+    // Tin vừa bấm gửi rồi xóa ngay, chưa kịp tới máy chủ → nhớ mã để không nhận nữa
+    if (!tid) { const have = new Set(db.chats.msgs.map((m) => Number(m.id))); ids.forEach((id) => { if (Number.isSafeInteger(id) && id > 0 && !have.has(id)) db.chats.gone[id] = [Date.now(), me]; }); }
+    if (tid) for (const f of ['reads', 'hidden']) for (const o of Object.values(db.chats[f] || {})) if (o) delete o[tid];
+    await saveDB(db); await dropChatFiles(had, db);
+    return c;
+  });
+  if (n < 0) return res.status(403).json({ error: 'forbidden', message: 'Chỉ người lập nhóm mới xóa được nhóm.' });
+  res.json({ ok: true, deleted: n });
+}));
+
+// --- Bấm "Để sau" ở thông báo đổi mật khẩu định kỳ → 60 ngày nữa mới nhắc lại ---
+app.post('/api/pw-later', needAuth, smallJson, h(async (req, res) => {
+  const a = req.actor;
+  await withLock(async () => {
+    const db = await loadDB();
+    const acc = a.type === 'contractor' ? db.contractors.find((c) => Number(c.id) === Number(a.contractorId)) : db.users.find((u) => Number(u.id) === Number(a.userId));
+    if (acc && pwDue(acc)) { acc.pw_ask = Date.now(); await saveDB(db); }
+  });
+  res.json({ ok: true });
 }));
 
 // --- File đính kèm của Kho lưu trữ ---
@@ -1077,7 +1306,7 @@ const rawFile = express.raw({ type: '*/*', limit: '35mb' });
 const FILE_MIME = /^(application\/pdf|image\/(png|jpe?g|gif|webp|bmp|heic|heif|avif))$/i;
 const isAdminActor = (a) => a.type === 'staff' && a.role === 'admin';
 const canPutFiles = (a) => a.type === 'staff' && ['admin', 'admin_office'].includes(a.role);
-const fileKey = (req, res, next) => (/^[\w.-]{6,160}$/.test(req.params.key) ? next() : res.status(400).json({ error: 'key', message: 'Mã file không hợp lệ.' }));
+const fileKey = (req, res, next) => (/^(?!chat\.)[\w.-]{6,160}$/.test(req.params.key) ? next() : res.status(400).json({ error: 'key', message: 'Mã file không hợp lệ.' }));
 async function fileRefs(key) { let r = IDX.files.get(key); if (!r) { await loadDB(); r = IDX.files.get(key); } return r || []; }
 function canReadFile(a, refs) {
   if (isAdminActor(a)) return true;
@@ -1119,6 +1348,243 @@ app.delete('/api/files/:key', needAuth, fileKey, h(async (req, res) => {
   if (!canChangeFile(req.actor, await fileRefs(req.params.key))) return res.status(403).json({ error: 'forbidden', message: 'Tài khoản không có quyền xóa file này.' });
   await store.delFile(req.params.key);
   res.json({ ok: true });
+}));
+
+// ====================================================================
+// 5B. SAO LƯU TỰ ĐỘNG vào kho chứa file (Railway Storage Bucket, chuẩn S3)
+//     backup/2026-12/2026-12-22_020000_tu-dong.json.gz  = toàn bộ dữ liệu ứng dụng
+//     files/<mã file>                                   = PDF, ảnh của Kho lưu trữ (mỗi file chỉ tải lên 1 lần)
+// ====================================================================
+const envOf = (...names) => { for (const n of names) { const v = String(process.env[n] || '').trim(); if (v) return v; } return ''; };
+const S3 = {
+  endpoint: envOf('AWS_ENDPOINT_URL_S3', 'AWS_ENDPOINT_URL', 'AWS_S3_ENDPOINT', 'S3_ENDPOINT', 'BUCKET_ENDPOINT', 'ENDPOINT'),
+  bucket: envOf('AWS_S3_BUCKET_NAME', 'AWS_BUCKET_NAME', 'AWS_S3_BUCKET', 'AWS_BUCKET', 'S3_BUCKET_NAME', 'S3_BUCKET', 'BUCKET_NAME', 'BUCKET'),
+  region: envOf('AWS_DEFAULT_REGION', 'AWS_REGION', 'S3_REGION', 'BUCKET_REGION', 'REGION') || 'auto',
+  id: envOf('AWS_ACCESS_KEY_ID', 'S3_ACCESS_KEY_ID', 'BUCKET_ACCESS_KEY_ID', 'ACCESS_KEY_ID'),
+  secret: envOf('AWS_SECRET_ACCESS_KEY', 'S3_SECRET_ACCESS_KEY', 'BUCKET_SECRET_ACCESS_KEY', 'SECRET_ACCESS_KEY'),
+  style: /^(path|virtual)/i.test(envOf('AWS_S3_URL_STYLE', 'S3_URL_STYLE', 'URL_STYLE')) ? envOf('AWS_S3_URL_STYLE', 'S3_URL_STYLE', 'URL_STYLE').toLowerCase().slice(0, 4) : '' // '' = tự dò
+};
+const s3Missing = () => [['AWS_ENDPOINT_URL', S3.endpoint], ['AWS_S3_BUCKET_NAME', S3.bucket], ['AWS_ACCESS_KEY_ID', S3.id], ['AWS_SECRET_ACCESS_KEY', S3.secret]].filter((x) => !x[1]).map((x) => x[0]);
+const sha256 = (b) => crypto.createHash('sha256').update(b).digest('hex');
+const hmac = (k, s) => crypto.createHmac('sha256', k).update(s).digest();
+const enc3986 = (s) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+// Một yêu cầu S3 đã ký (AWS Signature V4)
+async function s3Send(style, method, key, { query = {}, body = null, headers = {}, ms = 180000 } = {}) {
+  const base = new URL(/^https?:\/\//i.test(S3.endpoint) ? S3.endpoint : 'https://' + S3.endpoint);
+  const host = style === 'virt' ? S3.bucket + '.' + base.host : base.host;
+  const uri = (base.pathname.replace(/\/+$/, '') + (style === 'virt' ? '' : '/' + enc3986(S3.bucket)) + '/' + key.split('/').map(enc3986).join('/')) || '/';
+  const qs = Object.keys(query).sort().map((k) => enc3986(k) + '=' + enc3986(query[k])).join('&');
+  const amz = new Date().toISOString().replace(/[:-]|\.\d{3}/g, ''), day = amz.slice(0, 8), hash = sha256(body || '');
+  const hs = Object.assign({}, headers, { host, 'x-amz-content-sha256': hash, 'x-amz-date': amz });
+  const names = Object.keys(hs).sort(), signed = names.join(';'), scope = `${day}/${S3.region}/s3/aws4_request`;
+  const canon = [method, uri, qs, names.map((n) => n + ':' + String(hs[n]).trim() + '\n').join(''), signed, hash].join('\n');
+  const k = hmac(hmac(hmac(hmac('AWS4' + S3.secret, day), S3.region), 's3'), 'aws4_request');
+  const sig = crypto.createHmac('sha256', k).update(['AWS4-HMAC-SHA256', amz, scope, sha256(canon)].join('\n')).digest('hex');
+  const { host: _h, ...out } = hs;
+  out.authorization = `AWS4-HMAC-SHA256 Credential=${S3.id}/${scope}, SignedHeaders=${signed}, Signature=${sig}`;
+  return fetch(`${base.protocol}//${host}${uri}${qs ? '?' + qs : ''}`, { method, headers: out, body: body || undefined, signal: AbortSignal.timeout(ms), redirect: 'error' });
+}
+const s3Err = async (r) => { const t = await r.text().catch(() => ''); const c = (/<Code>([^<]+)/.exec(t) || [])[1] || ''; return Object.assign(new Error(`Kho trả lỗi ${r.status}${c ? ' ' + c : ''}`), { status: r.status, s3code: c }); };
+const s3NetErr = (e) => Object.assign(new Error(e && e.name === 'TimeoutError' ? 'Kho không phản hồi (quá thời gian chờ)' : 'Không kết nối được tới kho' + (e && e.cause && e.cause.code ? ` (${e.cause.code})` : '')), { net: true });
+async function s3Call(method, key, opt) {
+  let last;
+  for (let i = 0; i < 3; i++) {
+    if (i) await new Promise((r) => setTimeout(r, 700 * i * i));
+    let r;
+    try { r = await s3Send(S3.style, method, key, opt); } catch (e) { last = s3NetErr(e); continue; }
+    if (r.ok) return r;
+    last = await s3Err(r);
+    if (r.status < 500 && r.status !== 429) break;
+  }
+  throw last;
+}
+// Kho mới dùng địa chỉ dạng <kho>.<máy chủ>, kho cũ dùng <máy chủ>/<kho> → thử lần lượt, nhớ kiểu dùng được
+async function s3Ready() {
+  const miss = s3Missing();
+  if (miss.length) throw new Error('Chưa nối kho sao lưu: thiếu biến ' + miss.join(', '));
+  if (S3.style) return;
+  let first;
+  for (const st of ['virt', 'path']) {
+    try { const r = await s3Send(st, 'GET', '', { query: { 'list-type': '2', 'max-keys': '1' }, ms: 15000 }); if (r.ok) { await r.text(); S3.style = st; return; } const e = await s3Err(r); if (!first || first.net) first = e; } catch (e) { first = first || s3NetErr(e); }
+  }
+  throw first;
+}
+const unXml = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+async function s3List(prefix) {
+  const out = []; let token = '';
+  for (let p = 0; p < 500; p++) {
+    const q = { 'list-type': '2', prefix }; if (token) q['continuation-token'] = token;
+    const t = await (await s3Call('GET', '', { query: q })).text();
+    for (const m of t.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) out.push({ key: unXml((/<Key>([\s\S]*?)<\/Key>/.exec(m[1]) || [])[1] || ''), size: Number((/<Size>(\d+)/.exec(m[1]) || [])[1]) || 0 });
+    token = unXml((/<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/.exec(t) || [])[1] || '');
+    if (!token) break;
+  }
+  return out;
+}
+const s3Get = async (key) => Buffer.from(await (await s3Call('GET', key)).arrayBuffer());
+
+const zlib = require('zlib');
+const gzip = require('util').promisify(zlib.gzip), gunzip = require('util').promisify(zlib.gunzip);
+const BK_KEY = DB_KEY + ':backup';
+const BK_KINDS = { 'tu-dong': 30, 'thu-cong': 30, 'truoc-khoi-phuc': 10 }; // loại → số bản giữ lại
+const BK_RE = /^backup\/\d{4}-\d{2}\/(\d{4}-\d{2}-\d{2})_(\d{2})(\d{2})(\d{2})_(tu-dong|thu-cong|truoc-khoi-phuc)\.json\.gz$/;
+const BK_HOUR = 2; // giờ Việt Nam
+const vnIso = (t) => new Date((t || Date.now()) + 7 * 3600 * 1000).toISOString();
+const vnTime = (t) => { const s = vnIso(t); return `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)} ${s.slice(11, 16)}`; };
+const BK = { busy: false, files: null, filesRun: false }; // busy: đang ghi dữ liệu / khôi phục; files: tiến độ chép PDF, ảnh
+async function bkState() { const r = await store.getKV(BK_KEY); try { return (r && JSON.parse(r.value)) || {}; } catch (_) { return {}; } }
+async function bkMark(o) { await store.setKV(BK_KEY, JSON.stringify(Object.assign(await bkState(), o))); }
+async function bkList() {
+  return (await s3List('backup/')).map((o) => { const m = BK_RE.exec(o.key); return m && { key: o.key, size: o.size, kind: m[5], at: `${m[1].split('-').reverse().join('/')} ${m[2]}:${m[3]}`, sort: m[1] + m[2] + m[3] + m[4] }; })
+    .filter(Boolean).sort((a, b) => (a.sort < b.sort ? 1 : -1));
+}
+// Ghi 1 bản dữ liệu, đọc lại để chắc chắn dùng được, rồi mới dọn bản cũ
+async function bkWrite(kind) {
+  await s3Ready();
+  const row = await store.getKV(DB_KEY);
+  let db = null; try { db = JSON.parse(row.value); } catch (_) { /* kiểm tra ở dưới */ }
+  if (!db || !Array.isArray(db.users) || !db.users.length) throw new Error('Dữ liệu ứng dụng trống hoặc hỏng, không ghi đè bản sao lưu');
+  delete db.chats; // tin nhắn không sao lưu
+  const now = vnIso();
+  const buf = await gzip(JSON.stringify({ format: 1, app: 'giao-nhan-ho-so', created_at: new Date().toISOString(), kind, files: await store.listFiles(), db }));
+  const key = `backup/${now.slice(0, 7)}/${now.slice(0, 10)}_${now.slice(11, 19).replace(/:/g, '')}_${kind}.json.gz`;
+  await s3Call('PUT', key, { body: buf, headers: { 'content-type': 'application/gzip' } });
+  if (sha256(await s3Get(key)) !== sha256(buf)) throw new Error('Bản sao lưu vừa ghi đọc lại không khớp');
+  await bkMark({ okAt: Date.now(), okKey: key, err: '', errAt: 0 });
+  try { for (const o of (await bkList()).filter((x) => x.kind === kind).slice(BK_KINDS[kind])) await s3Call('DELETE', o.key); } catch (e) { console.error('Dọn bản sao lưu cũ:', e.message); }
+  return { key, size: buf.length };
+}
+// Chép PDF / ảnh chưa có trong kho. File đã xóa trong ứng dụng vẫn giữ trong kho để khôi phục được
+async function bkFiles() {
+  if (BK.filesRun) return;
+  BK.filesRun = true;
+  try {
+    const have = new Map((await s3List('files/')).map((o) => [o.key.slice(6), o.size]));
+    const todo = (await store.listFiles()).filter((f) => have.get(f.key) !== f.size);
+    BK.files = { done: 0, total: todo.length };
+    for (const f of todo) {
+      const r = await store.getFile(f.key);
+      if (r && r.data) await s3Call('PUT', 'files/' + f.key, { body: Buffer.from(r.data), headers: { 'content-type': r.mime_type || 'application/octet-stream', 'x-amz-meta-name': encodeURIComponent(String(r.name || f.key)).slice(0, 1500) } });
+      BK.files.done++;
+    }
+    await bkMark({ filesAt: Date.now(), filesErr: '' });
+  } catch (e) { console.error('Sao lưu file:', e.message); await bkMark({ filesErr: e.message }).catch(() => {}); } finally { BK.filesRun = false; BK.files = null; }
+}
+async function bkRun(kind) {
+  if (BK.busy) throw Object.assign(new Error('Đang có một lần sao lưu / khôi phục khác chạy. Vui lòng chờ xong.'), { status: 409 });
+  BK.busy = true;
+  try { const r = await bkWrite(kind); console.log('Đã sao lưu:', r.key); return r; } catch (e) { await bkMark({ err: e.message, errAt: Date.now() }).catch(() => {}); throw e; } finally { BK.busy = false; }
+}
+// 2 giờ sáng mỗi ngày (giờ Việt Nam). Máy chủ tắt đúng lúc đó → chạy bù khi bật lại. Lỗi → thử lại sau 30 phút
+let bkTryAt = 0;
+async function bkTick() {
+  try {
+    if (store.kind !== 'pg' || s3Missing().length || BK.busy || Date.now() - bkTryAt < 30 * 60 * 1000) return;
+    const now = vnIso(), day = now.slice(0, 10);
+    if (Number(now.slice(11, 13)) < BK_HOUR || (await bkState()).autoDay === day) return;
+    bkTryAt = Date.now();
+    await bkRun('tu-dong');
+    await bkMark({ autoDay: day }); bkTryAt = 0;
+    await bkFiles();
+  } catch (e) { console.error('Sao lưu tự động lỗi:', e.message); }
+}
+async function bkOpen(key) {
+  if (!BK_RE.test(String(key || ''))) throw Object.assign(new Error('Mã bản sao lưu không hợp lệ.'), { status: 400 });
+  await s3Ready();
+  const o = JSON.parse(String(await gunzip(await s3Get(key))));
+  if (!o || o.format !== 1 || !o.db || !Array.isArray(o.db.users) || !o.db.users.length || !Array.isArray(o.db.boards)) throw Object.assign(new Error('Bản sao lưu này hỏng hoặc không đúng định dạng.'), { status: 400 });
+  return o;
+}
+function serverAudit(db, actor, act, detail, id) {
+  const a = IDX.acct.get(actorKey(actor)) || {};
+  db.seq = (Number(db.seq) || 0) + 1;
+  db.audit.unshift({ id, time: vnTime(), board_id: null, userName: a.name || '', mod: 'Sao lưu dữ liệu', act, detail, restore: null, restored: false, hidden: true, _v: db.seq, _by: 'system' });
+}
+// Dữ liệu cũ + những thứ KHÔNG được lùi lại: mật khẩu và trạng thái khóa hiện tại, tài khoản người đang khôi phục, nhật ký
+function bkBuild(cur, old, actor) {
+  const nd = normDB(clone(old));
+  for (const k of Object.keys(cur)) if (nd[k] === undefined && (typeof cur[k] !== 'object' || cur[k] === null)) nd[k] = cur[k]; // cờ nâng cấp đã chạy
+  const revived = [];
+  for (const coll of ['users', 'contractors']) for (const u of nd[coll]) {
+    if (!u) continue;
+    const c = cur[coll].find((x) => x && lc(x.username) === lc(u.username));
+    if (!c) { revived.push(u.username); continue; }
+    u.password = c.password;
+    ['pw_new', 'pw_at', 'pw_ask'].forEach((k) => { if (c[k] !== undefined) u[k] = c[k]; else delete u[k]; });
+    if (c.status === 'locked') u.status = 'locked';
+  }
+  const me = cur.users.find((u) => Number(u.id) === Number(actor.userId));
+  const mine = nd.users.find((u) => lc(u.username) === lc(me.username));
+  if (mine) Object.assign(mine, { id: me.id, role: 'admin', status: me.status, board_id: me.board_id }); else nd.users.unshift(clone(me));
+  const ids = new Set(nd.audit.map((l) => l && String(l.id)));
+  nd.audit = cur.audit.filter((l) => l && !ids.has(String(l.id))).map((l) => Object.assign({}, l, { restore: null })).concat(nd.audit);
+  nd.seq = Math.max(Number(cur.seq) || 0, Number(nd.seq) || 0) + 1;
+  nd.nextId = Math.max(Number(cur.nextId) || 0, Number(nd.nextId) || 0);
+  nd.chats = clone(cur.chats); // tin nhắn không nằm trong bản sao lưu: giữ nguyên như hiện tại
+  nd.epoch = crypto.randomBytes(8).toString('hex'); // trang đang mở với dữ liệu trước khôi phục sẽ không lưu đè được
+  return { nd, revived };
+}
+const counts = (db) => ({ records: db.records.length, archives: db.archives.length, packages: db.packages.length, settlements: db.settlements.length, users: db.users.length, contractors: db.contractors.length });
+
+const needAdmin = (req, res, next) => (isAdminActor(req.actor) ? next() : res.status(403).json({ error: 'forbidden', message: 'Chỉ Admin chính dùng được mục Sao lưu.' }));
+const bkFail = (res, e) => { console.error('Sao lưu:', e.message); if (!res.headersSent) res.status(e.status === 400 || e.status === 409 ? e.status : 502).json({ error: 'backup', message: e.message }); };
+app.get('/api/backup', needAuth, needAdmin, h(async (req, res) => {
+  const st = await bkState(), out = { missing: s3Missing(), mem: store.kind !== 'pg', busy: BK.busy, files: BK.files, filesRun: BK.filesRun, okAt: st.okAt ? vnTime(st.okAt) : '', old: !st.okAt || Date.now() - st.okAt > 2 * 864e5, err: st.err || '', errAt: st.errAt ? vnTime(st.errAt) : '', filesErr: st.filesErr || '', list: [] };
+  if (!out.missing.length && !out.mem) { try { await s3Ready(); out.list = await bkList(); } catch (e) { out.err = e.message; out.errAt = vnTime(); } }
+  res.json(out);
+}));
+app.post('/api/backup/run', needAuth, needAdmin, smallJson, h(async (req, res) => {
+  if (store.kind !== 'pg') return res.status(400).json({ error: 'mem', message: 'Máy chủ đang chạy thử, chưa có cơ sở dữ liệu để sao lưu.' });
+  try { const r = await bkRun('thu-cong'); res.json({ ok: true, key: r.key, size: r.size }); bkFiles(); } catch (e) { bkFail(res, e); }
+}));
+app.get('/api/backup/info', needAuth, needAdmin, h(async (req, res) => {
+  try { const o = await bkOpen(req.query.k); res.json({ old: Object.assign(counts(normDB(o.db)), { files: (o.files || []).length }), cur: Object.assign(counts(await loadDB()), { files: (await store.listFiles()).length }) }); } catch (e) { bkFail(res, e); }
+}));
+app.get('/api/backup/file', needAuth, needAdmin, h(async (req, res) => {
+  try {
+    const m = BK_RE.exec(String(req.query.k || ''));
+    if (!m) return res.status(400).json({ error: 'key', message: 'Mã bản sao lưu không hợp lệ.' });
+    await s3Ready();
+    const buf = await s3Get(m[0]);
+    await withLock(async () => { const db = await loadDB(); serverAudit(db, req.actor, 'Tải về máy', m[0].split('/').pop(), await reserveIds(db, 1)); await saveDB(db); });
+    res.set({ 'Content-Type': 'application/gzip', 'Content-Disposition': `attachment; filename="${m[0].split('/').pop()}"` });
+    res.send(buf);
+  } catch (e) { bkFail(res, e); }
+}));
+app.post('/api/backup/restore', needAuth, needAdmin, smallJson, h(async (req, res) => {
+  const { key, password } = req.body || {};
+  if (store.kind !== 'pg') return res.status(400).json({ error: 'mem', message: 'Máy chủ đang chạy thử, không khôi phục được.' });
+  const gate = loginGate(req, 'chg:' + actorKey(req.actor));
+  if (!gate) return res.status(429).json(TOO_MANY);
+  const me = (await loadDB()).users.find((u) => Number(u.id) === Number(req.actor.userId));
+  if (!me || !(await bcrypt.compare(String(password || '').slice(0, 200), String(me.password || '')))) return res.status(400).json({ error: 'pw', message: 'Mật khẩu không đúng.' });
+  gate.ok();
+  if (BK.busy) return res.status(409).json({ error: 'busy', message: 'Đang có một lần sao lưu / khôi phục khác chạy. Vui lòng chờ xong.' });
+  BK.busy = true;
+  try {
+    const o = await bkOpen(key);
+    const revived = await withLock(async () => {
+      await bkWrite('truoc-khoi-phuc'); // không giữ được bản hiện tại thì không khôi phục
+      const cur = await loadDB(), id = await reserveIds(cur, 1);
+      const { nd, revived: rv } = bkBuild(cur, o.db, req.actor);
+      serverAudit(nd, req.actor, 'Khôi phục', 'Đưa dữ liệu về bản ' + String(key).split('/').pop(), id);
+      await hashPlainPasswords(nd);
+      await saveDB(nd);
+      return rv;
+    });
+    // Đưa lại PDF / ảnh đã bị xóa sau thời điểm sao lưu
+    const have = new Set((await store.listFiles()).map((f) => f.key)); let back = 0, lost = 0;
+    for (const f of (o.files || [])) {
+      if (!f || have.has(f.key) || !/^[\w.-]{6,160}$/.test(f.key)) continue;
+      try {
+        const r = await s3Call('GET', 'files/' + f.key), buf = Buffer.from(await r.arrayBuffer());
+        let nm = f.key; try { nm = decodeURIComponent(r.headers.get('x-amz-meta-name') || f.key); } catch (_) { /* giữ mã file */ }
+        await store.setFile(f.key, nm, r.headers.get('content-type') || 'application/octet-stream', buf.length, buf); back++;
+      } catch (e) { lost++; console.error('Khôi phục file', f.key, e.message); }
+    }
+    console.log('Đã khôi phục từ', key);
+    res.json({ ok: true, revived, filesBack: back, filesLost: lost });
+  } catch (e) { bkFail(res, e); } finally { BK.busy = false; }
 }));
 
 // --- Mẫu Tờ trình / PYC QD Phạt ---
@@ -1264,8 +1730,14 @@ function ensureAdmins(db) {
     if (applyAdminPwV2(db)) { dirty = true; console.log('Đã đổi mật khẩu tài khoản admin.'); }
     if (ensureAdmins(db)) { dirty = true; console.log('Đã tạo / khôi phục tài khoản Admin chính (admin).'); }
     if (await hashPlainPasswords(db)) { dirty = true; console.log('Đã băm các mật khẩu để trần trong dữ liệu hiện có.'); }
+    for (const u of [...db.users, ...db.contractors]) if (u && !u.pw_at) { u.pw_at = Date.now(); dirty = true; } // tài khoản có sẵn: tính 60 ngày từ lúc nâng cấp
+    if (!db.e2e_at) { db.e2e_at = Date.now(); dirty = true; }
+    if (await sealOld(db)) dirty = true;
     if (dirty) await saveDB(db);
     for (const u of db.users) if (['admin', 'admin1'].includes(lc(u.username))) for (const p of ['111111', '111112', '123456']) if (await bcrypt.compare(p, String(u.password || ''))) console.warn(`CẢNH BÁO BẢO MẬT: tài khoản "${u.username}" vẫn dùng mật khẩu mặc định – hãy đổi ngay.`);
   } catch (e) { console.error('Lỗi khởi tạo/băm mật khẩu:', e.message); }
   app.listen(PORT, () => console.log(`Server chạy tại cổng ${PORT} (lưu trữ: ${store.kind})`));
+  setInterval(() => withLock(async () => { const db = await loadDB(); if (await sealOld(db)) await saveDB(db); await sweepChatFiles(db); }).catch((e) => console.error('Dọn tin nhắn:', e.message)), 60 * 60 * 1000).unref();
+  setTimeout(bkTick, 15000).unref(); setInterval(bkTick, 5 * 60 * 1000).unref();
+  if (store.kind === 'pg' && s3Missing().length) console.warn('CẢNH BÁO: chưa nối kho sao lưu, thiếu biến ' + s3Missing().join(', '));
 })();
