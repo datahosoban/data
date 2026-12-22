@@ -4093,6 +4093,19 @@ th:hover .bid-hx, .bid-hx:focus-visible { opacity: 1; }
 .bid-no.st-approved { color: var(--good-t); background: var(--good-l); border-color: #86efac; }
 .bid-no.st-overdue { color: var(--crit-t); background: var(--crit-l); border-color: #fca5a5; }
 .bid-legend .bid-no { font-size: 11px; padding: 1px 8px; }
+.np-flt-sec { flex-basis: 100%; width: 100%; grid-column: 1 / -1; font-size: 11.5px; font-weight: 600; color: var(--brand-d); padding-top: 6px; margin-top: 2px; border-top: 1px dashed var(--line); }
+.bid-td .bi-st { font-size: 11px; }
+.bid-dupbtn { font: inherit; font-size: 11px; font-weight: 600; margin-left: 6px; padding: 2px 10px; border-radius: 999px; border: 1px solid #fdba74; background: #fff7ed; color: #c2410c; cursor: pointer; transition: background .15s, box-shadow .15s; }
+.bid-dupbtn b { font-weight: 700; }
+.bid-dupbtn:hover { background: #ffedd5; }
+.bid-dupbtn.on { background: #ea580c; border-color: #ea580c; color: #fff; box-shadow: 0 0 0 3px rgba(234, 88, 12, .18); }
+.bid-dupok { margin-left: 6px; font-size: 11px; color: #15803d; }
+.bid-dupb { margin-left: 5px; font-style: normal; font-size: 10px; font-weight: 600; color: #c2410c; background: #ffedd5; border-radius: 5px; padding: 0 5px; vertical-align: 1px; }
+.bid-dupinfo { margin: 0 0 8px; background: #fff7ed; border-color: #fed7aa; color: #9a3412; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+body.dark .bid-dupbtn { background: rgba(234, 88, 12, .14); border-color: rgba(251, 146, 60, .45); color: #fdba74; }
+body.dark .bid-dupbtn.on { background: #ea580c; color: #fff; }
+body.dark .bid-dupb { background: rgba(234, 88, 12, .2); color: #fdba74; }
+body.dark .bid-dupinfo { background: rgba(234, 88, 12, .1); color: #fdba74; border-color: rgba(251, 146, 60, .3); }
 tr.bid-new td { background: var(--surface-2) !important; padding: 5px 6px; vertical-align: middle; }
 tr.bid-new input[type="text"] { width: 100%; min-width: 90px; padding: 5px 8px; font-size: 12.5px; border-radius: 7px; }
 tr.bid-new input.num-in { text-align: right; }
@@ -10004,14 +10017,26 @@ th { font-weight: 600; }
     { k: 'handler', l: 'Người xử lý', g: 'appr' },
     { k: 'origin_basis', l: 'Cơ sở phát sinh Gói thầu/Phụ lục', g: 'note' },
     { k: 'solution', l: 'Giải pháp Vật liệu/ Thiết bị/ BPTC', g: 'note' },
-    { k: 'note', l: 'Ghi chú/ Vướng mắc', g: 'note', main: true }
+    { k: 'note', l: 'Ghi chú/ Vướng mắc', g: 'note', main: true },
+    { k: 'td_status', td: 'status', l: 'Trạng thái (mục con)', g: 'sub' },
+    { k: 'td_deadline', td: 'deadline', l: 'Deadline (mục con)', g: 'sub' },
+    { k: 'td_cur_step', td: 'cur_step', l: 'Bước hiện tại', w: true, g: 'sub' },
+    { k: 'td_progress', td: 'progress', l: 'Số việc đã xử lý', g: 'sub' },
+    { k: 'td_topic', td: 'topic', l: 'Chủ đề', w: true, g: 'sub' },
+    { k: 'td_dept', td: 'dept', l: 'Phòng ban yêu cầu', g: 'sub' },
+    { k: 'td_requester', td: 'requester', l: 'Người yêu cầu', g: 'sub' },
+    { k: 'td_created_at', td: 'created_at', l: 'Thời gian tạo', g: 'sub' },
+    { k: 'td_received_at', td: 'received_at', l: 'Thời gian nhận việc', g: 'sub' },
+    { k: 'td_priority', td: 'priority', l: 'Mức độ ưu tiên', g: 'sub' },
+    { k: 'td_importance', td: 'importance', l: 'Mức độ quan trọng', g: 'sub' }
   ];
   const BID_COL_GROUPS = [
     { k: 'info', l: 'Thông tin gói thầu' },
     { k: 'val', l: 'Giá trị (VNĐ)' },
     { k: 'tm', l: 'Tổng mức đầu tư / Ngân sách' },
     { k: 'appr', l: 'Phê duyệt & phụ trách' },
-    { k: 'note', l: 'Cơ sở · giải pháp · ghi chú' }
+    { k: 'note', l: 'Cơ sở · giải pháp · ghi chú' },
+    { k: 'sub', l: 'Mục con (MySGR)' }
   ];
   const BID_TXT = ['mysgr_no', 'project_name', 'content', 'method', 'contractor_name', 'leader_policy', 'leader_approve', 'origin_basis', 'solution', 'head_board', 'pic', 'handler', 'note'];
   const BID_NUM = ['val_hs', 'val_plhd', 'val_hd_pl', 'tmdt_val'];
@@ -10364,10 +10389,12 @@ th { font-weight: 600; }
     const n = defs.filter(d => state[d.k]).length;
     const btn = `<button type="button" class="btn sm np-flt-btn ${open || n ? 'on' : ''}" id="${id}Btn" aria-expanded="${!!open}" aria-controls="${id}Panel"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/></svg><span class="np-lg">Bộ lọc</span><span class="np-sm">Lọc</span>${n ? ` <b class="ms-cnt">${n}</b>` : ''}</button>`;
     const panel = `<div class="np-flt" id="${id}Panel" ${open ? '' : 'hidden'}>
-      ${defs.map(d => {
+      ${defs.map((d, i) => {
         const vals = d.opts || Array.from(new Set(list.map(x => String(d.get(x) || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'vi')).map(v => ({ v, l: v }));
         const cur = state[d.k] || '';
-        return `<label class="np-fld"><span>${esc(d.l)}</span><select data-flt="${d.k}" class="${cur ? 'has-val' : ''}"><option value="">Tất cả</option>${vals.map(o => `<option value="${esc(o.v)}" ${o.v === cur ? 'selected' : ''}>${esc(o.l)}</option>`).join('')}</select></label>`;
+        if (d.grp && !d.opts && !vals.length && !cur) return '';
+        const head = d.grp === 'sub' && !(defs[i - 1] && defs[i - 1].grp === 'sub') ? '<div class="np-flt-sec">Mục con (MySGR)</div>' : '';
+        return `${head}<label class="np-fld"><span>${esc(d.l)}</span><select data-flt="${d.k}" class="${cur ? 'has-val' : ''}"><option value="">Tất cả</option>${vals.map(o => `<option value="${esc(o.v)}" ${o.v === cur ? 'selected' : ''}>${esc(o.l)}</option>`).join('')}</select></label>`;
       }).join('')}
       <button type="button" class="btn xs" data-flt-clear ${n ? '' : 'disabled'}>Xóa lọc</button>
     </div>`;
@@ -10410,19 +10437,55 @@ th { font-weight: 600; }
       { k: 'method', l: 'Hình thức', get: p => bidFg(p) },
       { k: 'tmdt_scope', l: 'Phạm vi TMĐT', get: p => p.tmdt_scope || 'none', opts: [{ v: 'in', l: 'Trong TMĐT/Ngân sách' }, { v: 'out', l: 'Ngoài TMĐT/Ngân sách' }, { v: 'none', l: 'Chưa xác định' }] },
       { k: 'pic', l: 'Người phụ trách', get: p => p.pic },
-      { k: 'handler', l: 'Người xử lý', get: p => bidHandler(p) }
+      { k: 'handler', l: 'Người xử lý', get: p => bidHandler(p) },
+      // Lọc theo thông tin mục con (MySGR)
+      { k: 'td_status', l: 'Trạng thái (mục con)', get: p => (p.task_detail || {}).status, grp: 'sub' },
+      { k: 'td_cur_step', l: 'Bước hiện tại', get: p => (p.task_detail || {}).cur_step, grp: 'sub' },
+      { k: 'td_dept', l: 'Phòng ban yêu cầu', get: p => (p.task_detail || {}).dept, grp: 'sub' },
+      { k: 'td_requester', l: 'Người yêu cầu', get: p => (p.task_detail || {}).requester, grp: 'sub' },
+      { k: 'td_priority', l: 'Mức độ ưu tiên', get: p => (p.task_detail || {}).priority, grp: 'sub' },
+      { k: 'td_importance', l: 'Mức độ quan trọng', get: p => (p.task_detail || {}).importance, grp: 'sub' },
+      { k: 'td_has', l: 'Có mục con', get: p => (p.task_detail && Object.values(p.task_detail).some(x => String(x || '').trim()) ? 'yes' : 'no'), opts: [{ v: 'yes', l: 'Có thông tin mục con' }, { v: 'no', l: 'Chưa có mục con' }], grp: 'sub' }
     ];
     // Lọc theo tuần trình Chủ trương (từ file Chủ trương đã nhập)
     const ctWeeks = Array.from(new Set(allList.flatMap(p => Array.isArray(p.ct_weeks) ? p.ct_weeks : []))).sort((a, b) => ctWeekKey(b) - ctWeekKey(a));
     if (ctWeeks.length) fltDefs.push({ k: 'ct_week', l: 'Tuần trình Chủ trương', get: p => p.ct_week, has: (p, val) => Array.isArray(p.ct_weeks) && p.ct_weeks.includes(val), opts: ctWeeks.map(w => ({ v: w, l: w + (ctWeekRange(w) ? ` (${ctWeekRange(w)})` : '') })) });
     const flt = npFltHtml('bidFlt', fltDefs, allList, S.bidFlt, S.bidFltOpen);
+    const dupOf = (() => {
+      const groups = new Map();
+      const add = (key, p) => { if (!groups.has(key)) groups.set(key, []); groups.get(key).push(p); };
+      allList.forEach(p => {
+        const no = norm(String(p.mysgr_no || '').replace(/\s+/g, ''));
+        if (no) add(`${p.board_id}|no|${no}`, p);
+        const c = norm(p.content || '');
+        if (c) add(`${p.board_id}|ct|${norm(p.project_name || '')}|${c}|${norm(p.contractor_name || '')}`, p);
+      });
+      const out = new Map();
+      groups.forEach((arr, key) => {
+        if (arr.length < 2) return;
+        const why = key.split('|')[1] === 'no' ? 'Trùng Số Mysgr' : 'Trùng Dự án + Nội dung + Nhà thầu';
+        arr.forEach(p => {
+          const o = out.get(p.id) || { key, why: [], n: 0 };
+          if (!o.why.includes(why)) o.why.push(why);
+          o.n = Math.max(o.n, arr.length);
+          if (why === 'Trùng Số Mysgr') o.key = key;
+          out.set(p.id, o);
+        });
+      });
+      return out;
+    })();
+    if (S.bidDup && !dupOf.size) S.bidDup = false;
     const filtered = () => {
       const nq = norm(S.bidQ || '');
-      return allList.filter(p => {
+      const list = allList.filter(p => {
+        if (S.bidDup && !dupOf.has(p.id)) return false;
         if (stFlt && bidStatus(p).key !== stFlt) return false;
         if (!npFltPass(p, fltDefs, S.bidFlt)) return false;
-        return !nq || norm([p.mysgr_no, p.project_name, p.content, bidFg(p), p.contractor_name, p.head_board, p.pic, bidHandler(p), p.note, isAll ? boardName(p.board_id) : ''].join(' ')).includes(nq);
+        return !nq || norm([p.mysgr_no, p.project_name, p.content, bidFg(p), p.contractor_name, p.head_board, p.pic, bidHandler(p), p.note, isAll ? boardName(p.board_id) : '', ...Object.values(p.task_detail || {})].join(' ')).includes(nq);
       });
+      // Đang xem dữ liệu trùng: xếp các bản trùng nằm liền nhau
+      if (S.bidDup) list.sort((a, b) => dupOf.get(a.id).key.localeCompare(dupOf.get(b.id).key) || Number(a.id) - Number(b.id));
+      return list;
     };
 
     // Tiêu đề 2 tầng: cột thuộc nhóm (Giá trị, Tổng mức) gộp dưới một ô tầng trên
@@ -10445,12 +10508,13 @@ th { font-weight: 600; }
 
     const cell = (p, idx, c) => {
       if (c.k === 'stt') return `<td class="c">${idx + 1}</td>`;
-      if (c.k === 'mysgr_no') { const m = bidStatus(p); return `<td class="nowrap"><span class="bid-no ${m.key ? 'st-' + m.key : ''}" ${m.tip ? `title="${esc(m.tip)}"` : ''}>${esc(p.mysgr_no || '—')}</span></td>`; }
+      if (c.k === 'mysgr_no') { const m = bidStatus(p), d = dupOf.get(p.id); return `<td class="nowrap"><span class="bid-no ${m.key ? 'st-' + m.key : ''}" ${m.tip ? `title="${esc(m.tip)}"` : ''}>${esc(p.mysgr_no || '—')}</span>${d ? `<i class="bid-dupb" title="${esc(d.why.join(' · '))} (${d.n} gói)">Trùng</i>` : ''}</td>`; }
       if (c.k === 'tmdt_in') return `<td class="c"><b>${p.tmdt_scope === 'in' ? 'X' : ''}</b></td>`;
       if (c.k === 'tmdt_out') return `<td class="c"><b>${p.tmdt_scope === 'out' ? 'X' : ''}</b></td>`;
       if (c.sum) return `<td class="num">${p[c.k] ? fmtMoney(p[c.k]) : '—'}</td>`;
       if (c.k === 'method') return `<td class="w">${esc(bidFg(p))}</td>`;
       if (c.k === 'handler') return `<td>${esc(bidHandler(p))}</td>`;
+      if (c.td) { const tv = String((p.task_detail || {})[c.td] || '').trim(); return `<td class="${c.w ? 'w' : 'nowrap'} bid-td">${c.td === 'status' && tv ? `<span class="bi-st st-${bidStatus(p).key || 'none'}">${esc(tv)}</span>` : esc(tv)}</td>`; }
       if (c.k === 'content') {
         const hasSubInfo = p.task_detail && Object.values(p.task_detail).some(x => String(x || '').trim());
         return `<td class="w bid-sub" data-id="${p.id}" title="${esc(p.content || '')} · bấm để xem mục con" tabindex="0" role="button"><div class="np-clamp"><b>${esc(p.content || '')}</b>${hasSubInfo ? ' <span class="pill info bid-subp">Mục con</span>' : ''}${p.ttr ? ' <span class="pill ok bid-subp" title="Đã có bản nháp Tờ trình">Tờ trình</span>' : ''}</div></td>`;
@@ -10496,7 +10560,9 @@ th { font-weight: 600; }
           <span class="bid-no st-waiting">Chờ tiếp nhận</span>
           <span class="bid-no st-approved">Đã duyệt</span>
           <span class="bid-no st-overdue">Vượt Deadline</span>
+          ${dupOf.size ? `<button type="button" class="bid-dupbtn ${S.bidDup ? 'on' : ''}" id="bidDupBtn" aria-pressed="${!!S.bidDup}" title="Gói thầu trùng Số Mysgr, hoặc trùng Dự án + Nội dung + Nhà thầu · bấm để ${S.bidDup ? 'xem lại toàn bộ' : 'chỉ xem các gói trùng'}">⚠ Dữ liệu trùng <b>${dupOf.size}</b>${S.bidDup ? ' <span aria-hidden="true">×</span>' : ''}</button>` : '<span class="bid-dupok" title="Không có gói thầu trùng Số Mysgr hay trùng nội dung">✓ Không có dữ liệu trùng</span>'}
         </div>
+        ${S.bidDup ? `<div class="info-box bid-dupinfo">Đang xem <b>${dupOf.size} gói thầu trùng</b> – các bản trùng xếp liền nhau. Bấm vào dòng để xem / sửa / xóa bản thừa. <button type="button" class="btn xs" id="bidDupOff">Xem toàn bộ</button></div>` : ''}
         ${isAll && writable ? '<div class="info-box bid-info">Đang xem <b>Tất cả Ban QLDA</b>: chọn một Ban QLDA ở thẻ đơn vị để thêm mới hoặc nhập Excel.</div>' : ''}
         <div class="ho-card" id="bidCard">
           <div class="bid-bar">
@@ -10553,6 +10619,8 @@ th { font-weight: 600; }
     const q = $('#bidQ', v);
     let qT = null;
     q.addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(() => { S.bidQ = q.value; drawTable(); }, 120); });
+    if ($('#bidDupBtn', v)) $('#bidDupBtn', v).onclick = () => { S.bidDup = !S.bidDup; rerender(); };
+    if ($('#bidDupOff', v)) $('#bidDupOff', v).onclick = () => { S.bidDup = false; rerender(); };
     $$('[data-bst]', v).forEach(el => {
       const go = () => { S.bidStatusFilter = el.dataset.bst; rerender(); };
       el.onclick = go;
