@@ -121,7 +121,7 @@ async function loadDB() {
   if (!Array.isArray(db.chats.groups)) db.chats.groups = [];
   // packages = Đấu thầu, settlements = Thanh quyết toán, gencons = Tổng thầu (thêm ở bản 0.8.10)
   // drawings = Bản vẽ phát hành (Sổ tiếp nhận + nhật ký phát hành, Hành chính nhập từ Excel)
-  ['users', 'contractors', 'records', 'boards', 'archives', 'audit', 'packages', 'settlements', 'gencons', 'drawings'].forEach((k) => { if (!Array.isArray(db[k])) db[k] = []; });
+  ['users', 'contractors', 'records', 'boards', 'archives', 'audit', 'packages', 'settlements', 'gencons', 'investors', 'drawings'].forEach((k) => { if (!Array.isArray(db[k])) db[k] = []; });
   if (!Number.isFinite(Number(db.seq))) db.seq = 0;
   return db;
 }
@@ -289,6 +289,7 @@ function filterDB(db, actor) {
     out.packages = (db.packages || []).filter((x) => Number(x.board_id) === bid);
     out.settlements = (db.settlements || []).filter((x) => Number(x.board_id) === bid);
     out.gencons = (db.gencons || []).filter((x) => Number(x.board_id) === bid);
+    out.investors = (db.investors || []).filter((x) => Number(x.board_id) === bid);
     out.drawings = (db.drawings || []).filter((x) => Number(x.board_id) === bid);
     out.chats = scopeChats(db, actor, false);
     return out;
@@ -308,6 +309,7 @@ function filterDB(db, actor) {
   // Tổng thầu: chỉ gửi cho Nhà thầu khi Hành chính / Admin đã Mở khóa mục này cho Ban (mặc định chỉ nội bộ xem)
   const brd = db.boards.find((b) => Number(b.id) === bid);
   out.gencons = (brd && brd.gc_public && brd.gc_public.on) ? (db.gencons || []).filter((x) => Number(x.board_id) === bid) : [];
+  out.investors = (brd && brd.gc_public && brd.gc_public.on) ? (db.investors || []).filter((x) => Number(x.board_id) === bid) : []; // Chủ đầu tư: cùng khóa với Tổng thầu
   out.chats = scopeChats(db, actor, false);
   return out;
 }
@@ -442,7 +444,7 @@ async function mergeDB(full, sub, actor, ctx) {
 
   // ---- 4.1c ĐẤU THẦU / THANH QUYẾT TOÁN / TỔNG THẦU (nhân sự trong Ban; nhà thầu không ghi) ----
   if (actor.type === 'staff') {
-    for (const k of ['packages', 'settlements', 'gencons']) {
+    for (const k of ['packages', 'settlements', 'gencons', 'investors']) {
       if (Array.isArray(sub[k])) out[k] = await mergeList(full[k] || [], sub[k], ctx, boardItemOpts);
     }
   }

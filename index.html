@@ -7062,6 +7062,7 @@ th { font-weight: 600; }
     if (!Array.isArray(DB.packages)) DB.packages = [];
     if (!Array.isArray(DB.settlements)) DB.settlements = [];
     if (!Array.isArray(DB.gencons)) DB.gencons = clone(def.gencons || []);
+    if (!Array.isArray(DB.investors)) DB.investors = [];
     if (!Array.isArray(DB.drawings)) DB.drawings = [];
     DB.boards.forEach(b => {
       if (!Array.isArray(b.departments)) b.departments = clone(DEFAULT_DEPTS);
@@ -12411,13 +12412,14 @@ th { font-weight: 600; }
   // Thẻ Tổng thầu: cùng bố cục "Thông tin liên hệ Nhà thầu"
   function gcCardsHtml(list, opts) {
     const o = opts || {};
+    const INV = o.kind === 'inv', CK = INV ? 'i' : 'g';
     if (!list.length) return `<div class="muted c" style="padding:18px">${o.empty || 'Chưa có Tổng thầu nào'}</div>`;
     return list.map(({ gc, people }) => {
       const prj = gcProjects(gc);
       const pk = gcPackages(gc);
       return `
-      <div class="ct-ctr-card ct-col gc-card ${o.isOpen && o.isOpen('g' + gc.id) ? 'open' : ''}" data-ck="g${gc.id}" data-gc="${gc.id}">
-        <div class="ct-ctr-head" role="button" tabindex="0" aria-expanded="${!!(o.isOpen && o.isOpen('g' + gc.id))}" title="Bấm để xem / thu gọn thông tin">
+      <div class="ct-ctr-card ct-col gc-card ${INV ? 'inv-card' : ''} ${o.isOpen && o.isOpen(CK + gc.id) ? 'open' : ''}" data-ck="${CK}${gc.id}" data-gc="${gc.id}">
+        <div class="ct-ctr-head" role="button" tabindex="0" aria-expanded="${!!(o.isOpen && o.isOpen(CK + gc.id))}" title="Bấm để xem / thu gọn thông tin">
           <div class="ct-h-main">
             <i class="ct-caret" aria-hidden="true">▸</i>
             <div>
@@ -12425,10 +12427,10 @@ th { font-weight: 600; }
               <div class="small muted" style="margin-top:2px">${esc(boardName(gc.board_id))} · ${people.length} người liên hệ</div>
             </div>
           </div>
-          <span class="pill indigo gc-pill">Tổng thầu</span>
+          <span class="pill ${INV ? 'warn' : 'indigo'} gc-pill">${INV ? 'Chủ đầu tư' : 'Tổng thầu'}</span>
         </div>
         <div class="ct-body">
-        ${o.editable ? `<div class="ct-body-acts"><button type="button" class="btn sm" data-gc-edit="${gc.id}">Chỉnh sửa</button></div>` : ''}
+        ${o.editable ? `<div class="ct-body-acts"><button type="button" class="btn sm" ${INV ? 'data-inv-edit' : 'data-gc-edit'}="${gc.id}">Chỉnh sửa</button></div>` : ''}
         ${gc.address ? `<div class="small muted ct-addr">Địa chỉ: ${esc(gc.address)}</div>` : ''}
         <div class="ct-meta-grid">
           <div class="ct-meta-item"><small>Người đại diện</small><b>${esc(gc.name || '—')}</b></div>
@@ -12468,6 +12470,8 @@ th { font-weight: 600; }
     }).filter(Boolean);
   };
   function openGenconModal(g, after, opts) {
+    const INV = !!(opts && opts.kind === 'inv'), L = INV ? 'Chủ đầu tư' : 'Tổng thầu', ARR = INV ? 'investors' : 'gencons';
+    if (!Array.isArray(DB[ARR])) DB[ARR] = [];
     const ro = !!(opts && opts.ro) || isContractor();
     const RO = ro ? 'readonly' : '';
     const isNew = !g.id;
@@ -12483,11 +12487,11 @@ th { font-weight: 600; }
         <td><input data-k="note" value="${esc(x.note || '')}" placeholder="Phụ trách" ${RO}></td>
         ${ro ? '' : '<td class="c"><button type="button" class="btn xs danger gc-prm" title="Xóa người liên hệ">×</button></td>'}
       </tr>`;
-    UI.openModal(isNew ? `Thêm Tổng thầu – ${boardName(g.board_id)}` : `Tổng thầu – ${g.company || ''}`, `
+    UI.openModal(isNew ? `Thêm ${L} – ${boardName(g.board_id)}` : `${L} – ${g.company || ''}`, `
       ${ro ? '' : bidDatalists(Number(g.board_id))}
       <form class="form np-form ${ro ? 'np-ro' : ''}" id="gcF">
         <div class="np-sec full first"><span>Thông tin đơn vị</span></div>
-        ${fld('company', 'Tên Tổng thầu <span class="req">*</span>', { full: true, req: true })}
+        ${fld('company', `Tên ${L} <span class="req">*</span>`, { full: true, req: true })}
         ${fld('name', 'Người đại diện')}
         ${fld('tax_code', 'Mã số thuế')}
         ${fld('phone', 'Số điện thoại')}
@@ -12507,7 +12511,7 @@ th { font-weight: 600; }
           ${!isNew && !ro ? '<button type="button" class="btn danger" id="gcDel">Xóa</button>' : ''}
           <span class="bs-gap"></span>
           <button type="button" class="btn" id="gcCancel">${ro ? 'Đóng' : 'Hủy'}</button>
-          ${ro ? '' : `<button type="submit" class="btn primary">${isNew ? 'Thêm Tổng thầu' : 'Lưu thay đổi'}</button>`}
+          ${ro ? '' : `<button type="submit" class="btn primary">${isNew ? 'Thêm ' + L : 'Lưu thay đổi'}</button>`}
         </div>
       </form>`, { wide: true });
     const body = $('#gcPBody');
@@ -12521,15 +12525,15 @@ th { font-weight: 600; }
     if (ro) return;
     $('#gcPAdd').onclick = () => { readRows(); people.push({ name: '', title: '', dept: '', phone: '', email: '', note: '' }); drawP(); const last = $$('#gcPBody tr').pop(); if (last) $('input', last).focus(); };
     if ($('#gcDel')) $('#gcDel').onclick = () => UI.openConfirm({
-      title: 'Xóa Tổng thầu',
-      message: `Xóa Tổng thầu <b>${esc(g.company || '')}</b>? Thao tác này không hoàn tác được.`,
+      title: 'Xóa ' + L,
+      message: `Xóa ${L} <b>${esc(g.company || '')}</b>? Thao tác này không hoàn tác được.`,
       okText: 'Xóa', okClass: 'danger-solid',
       onConfirm: () => {
-        DB.gencons = DB.gencons.filter(x => x.id !== g.id);
-        addAudit('Tổng thầu', 'Xóa', g.company || '', null, Number(g.board_id));
+        DB[ARR] = DB[ARR].filter(x => x.id !== g.id);
+        addAudit(L, 'Xóa', g.company || '', null, Number(g.board_id));
         saveDB();
         UI.closeModal();
-        toast('Đã xóa Tổng thầu');
+        toast('Đã xóa ' + L);
         after();
       }
     });
@@ -12539,22 +12543,22 @@ th { font-weight: 600; }
       const fd = Object.fromEntries(new FormData(e.target));
       const patch = {};
       ['company', 'name', 'tax_code', 'phone', 'email', 'address', 'projects', 'note'].forEach(k => { patch[k] = String(fd[k] || '').trim(); });
-      if (!patch.company) return toast('Vui lòng nhập Tên Tổng thầu', 1);
-      const dup = (DB.gencons || []).find(x => x.id !== g.id && Number(x.board_id) === Number(g.board_id) && norm(x.company) === norm(patch.company));
-      if (dup) return toast('Tổng thầu này đã có trong danh sách', 1);
+      if (!patch.company) return toast('Vui lòng nhập Tên ' + L, 1);
+      const dup = (DB[ARR] || []).find(x => x.id !== g.id && Number(x.board_id) === Number(g.board_id) && norm(x.company) === norm(patch.company));
+      if (dup) return toast(L + ' này đã có trong danh sách', 1);
       patch.people = people.map(x => ({ id: x.id || DB.nextId++, name: String(x.name || '').trim(), title: String(x.title || '').trim(), dept: String(x.dept || '').trim(), phone: String(x.phone || '').trim(), email: String(x.email || '').trim(), note: String(x.note || '').trim() }))
         .filter(x => x.name || x.phone || x.email);
       if (isNew) {
         const item = { id: DB.nextId++, board_id: Number(g.board_id), ...patch, created_at: nowStr(), created_by: actorDisplayName() };
-        DB.gencons.push(item);
-        addAudit('Tổng thầu', 'Thêm mới', item.company, null, item.board_id);
+        DB[ARR].push(item);
+        addAudit(L, 'Thêm mới', item.company, null, item.board_id);
       } else {
         Object.assign(g, patch, { updated_at: nowStr(), updated_by: actorDisplayName() });
-        addAudit('Tổng thầu', 'Chỉnh sửa', g.company, null, Number(g.board_id));
+        addAudit(L, 'Chỉnh sửa', g.company, null, Number(g.board_id));
       }
       saveDB();
       UI.closeModal();
-      toast(isNew ? 'Đã thêm Tổng thầu' : 'Đã lưu Tổng thầu');
+      toast(isNew ? 'Đã thêm ' + L : 'Đã lưu ' + L);
       after();
     };
   }
@@ -17124,7 +17128,7 @@ th { font-weight: 600; }
         </div>
         <div class="set-tbl-wrap">
           <table class="data prj-tbl">
-            <thead><tr><th style="width:40px" class="c">STT</th><th>Mã DA</th><th>Tên Dự án</th>${isAdm ? '<th>Ban QLDA</th>' : ''}<th>Địa điểm</th><th>Chủ đầu tư</th><th>Thời gian</th><th>Trạng thái</th><th class="c">Gói thầu / TQT</th><th style="width:120px">Thao tác</th></tr></thead>
+            <thead><tr><th style="width:40px" class="c">STT</th><th>Mã DA</th><th>Tên Dự án</th>${isAdm ? '<th>Ban QLDA</th>' : ''}<th>Địa điểm</th><th>Chủ đầu tư</th><th>Tổng thầu</th><th>Thời gian</th><th>Trạng thái</th><th class="c">Gói thầu / TQT</th><th style="width:120px">Thao tác</th></tr></thead>
             <tbody id="prjBody"></tbody>
           </table>
         </div>
@@ -17480,9 +17484,23 @@ th { font-weight: 600; }
       return { pk: (DB.packages || []).filter(hit).length, st: (DB.settlements || []).filter(hit).length };
     };
     const fmtD = (d) => d ? String(d).split('-').reverse().join('/') : '';
+    // Tổng thầu của dự án: lấy theo mục Tổng thầu (Dự án nằm trong danh sách của Tổng thầu), không có thì lấy tên đã nhập
+    const prjGc = (bd, p) => { const g = gcOfProject(bd.id, p.name); return g ? (g.company || '') : (p.gencon || ''); };
+    const prjGcSync = (bd, oldName, name, gcName, arr) => {
+      const gs = (DB[arr || 'gencons'] || []).filter(g => Number(g.board_id) === Number(bd.id));
+      const pick = gcName ? gs.find(g => norm(g.company) === norm(gcName)) : null;
+      gs.forEach(g => {
+        let list = gcProjects(g);
+        const had = list.some(x => norm(x) === norm(oldName) || norm(x) === norm(name));
+        list = list.filter(x => norm(x) !== norm(oldName) && norm(x) !== norm(name));
+        if (g === pick) list.push(name);
+        if (had || g === pick) g.projects = list.join('; ');
+      });
+      return pick;
+    };
     const drawPrj = () => {
       const nq = norm(S.prjQ || '');
-      const rows = visPrj.filter(({ p, bd }) => !nq || norm([p.code, p.name, p.location, p.investor, p.status, p.note, bd.name].join(' ')).includes(nq));
+      const rows = visPrj.filter(({ p, bd }) => !nq || norm([p.code, p.name, p.location, p.investor, prjGc(bd, p), p.status, p.note, bd.name].join(' ')).includes(nq));
       $('#prjBody', v).innerHTML = rows.length ? rows.map(({ p, bd }, i) => { const us = prjUse(bd, p); return `<tr>
           <td class="c">${i + 1}</td>
           <td><b>${esc(p.code || '—')}</b></td>
@@ -17490,11 +17508,12 @@ th { font-weight: 600; }
           ${isAdm ? `<td>${esc(bd.name)}</td>` : ''}
           <td>${esc(p.location || '')}</td>
           <td>${esc(p.investor || '')}</td>
+          <td>${esc(prjGc(bd, p))}</td>
           <td style="white-space:nowrap">${esc([fmtD(p.start), fmtD(p.end)].filter(Boolean).join(' – '))}</td>
           <td>${p.status ? `<span class="pill ${prjStCls(p.status)}">${esc(p.status)}</span>` : ''}</td>
           <td class="c">${us.pk} / ${us.st}</td>
           <td style="white-space:nowrap"><button type="button" class="btn xs" data-ed-prj="${bd.id}:${p.id}">Sửa</button> <button type="button" class="btn xs danger" data-del-prj="${bd.id}:${p.id}">Xóa</button></td>
-        </tr>`; }).join('') : `<tr><td colspan="${isAdm ? 10 : 9}" class="c muted" style="padding:14px">${visPrj.length ? 'Không tìm thấy dự án phù hợp' : 'Chưa có dự án nào – bấm "+ Thêm Dự án"'}</td></tr>`;
+        </tr>`; }).join('') : `<tr><td colspan="${isAdm ? 11 : 10}" class="c muted" style="padding:14px">${visPrj.length ? 'Không tìm thấy dự án phù hợp' : 'Chưa có dự án nào – bấm "+ Thêm Dự án"'}</td></tr>`;
       $$('[data-ed-prj]', v).forEach(bt => bt.onclick = () => { const [bid, pid] = bt.dataset.edPrj.split(':').map(Number); const bd = boardById(bid); const p = bd && (bd.projects || []).find(x => Number(x.id) === pid); if (p) openPrjModal(bd, p); });
       $$('[data-del-prj]', v).forEach(bt => bt.onclick = () => {
         const [bid, pid] = bt.dataset.delPrj.split(':').map(Number); const bd = boardById(bid); const p = bd && (bd.projects || []).find(x => Number(x.id) === pid);
@@ -17513,7 +17532,9 @@ th { font-weight: 600; }
           <label class="fld"><span>Ban QLDA</span>${isAdm ? `<select name="board_id">${DB.boards.map(x => `<option value="${x.id}" ${Number(x.id) === Number(bd0.id) ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : `<input value="${esc(bd0.name)}" readonly>`}</label>
           <label class="fld full"><span>Tên dự án <span class="req">*</span></span><input name="name" required value="${esc(ex ? ex.name : '')}" placeholder="VD: Khu đô thị Nam Sài Gòn"></label>
           <label class="fld"><span>Địa điểm</span><input name="location" value="${esc(ex ? (ex.location || '') : '')}" placeholder="VD: Quận 7, TP. Hồ Chí Minh"></label>
-          <label class="fld"><span>Chủ đầu tư</span><input name="investor" value="${esc(ex ? (ex.investor || '') : '')}"></label>
+          <label class="fld"><span>Chủ đầu tư</span><input name="investor" list="prjInvList" autocomplete="off" value="${esc(ex ? (ex.investor || '') : '')}" placeholder="Chọn trong danh sách Chủ đầu tư hoặc nhập tên"><datalist id="prjInvList"></datalist></label>
+          <label class="fld"><span>Tổng thầu</span><input name="gencon" list="prjGcList" autocomplete="off" value="${esc(ex ? prjGc(bd0, ex) : '')}" placeholder="Chọn trong danh sách Tổng thầu hoặc nhập tên"><datalist id="prjGcList"></datalist></label>
+          <label class="fld"><span>Người đại diện Tổng thầu</span><input name="gencon_rep" value="${esc(ex ? (ex.gencon_rep || '') : '')}" placeholder="Tự điền khi chọn Tổng thầu đã có"></label>
           <label class="fld"><span>Ngày bắt đầu</span><input name="start" type="date" value="${esc(ex ? (ex.start || '') : '')}"></label>
           <label class="fld"><span>Ngày hoàn thành (dự kiến)</span><input name="end" type="date" value="${esc(ex ? (ex.end || '') : '')}"></label>
           <label class="fld"><span>Trạng thái</span><select name="status">${PRJ_ST.map(x => `<option ${(ex ? ex.status === x : x === 'Đang thi công') ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
@@ -17524,6 +17545,19 @@ th { font-weight: 600; }
           </div>
         </form>`);
       $('#pfCan').onclick = () => UI.closeModal();
+      // Danh sách Tổng thầu theo Ban đang chọn trong form
+      const gcOf = () => { const bsel = $('#prjForm [name="board_id"]'); const bid = bsel ? Number(bsel.value) : Number(bd0.id); return (DB.gencons || []).filter(g => Number(g.board_id) === bid); };
+      const invOf = () => { const bsel = $('#prjForm [name="board_id"]'); const bid = bsel ? Number(bsel.value) : Number(bd0.id); return (DB.investors || []).filter(g => Number(g.board_id) === bid); };
+      const invFill = () => { const dl = $('#prjInvList'); if (dl) dl.innerHTML = invOf().map(g => `<option value="${esc(g.company || '')}">${esc([g.name, g.phone].filter(Boolean).join(' · '))}</option>`).join(''); };
+      invFill();
+      { const bsel = $('#prjForm [name="board_id"]'); if (bsel) bsel.addEventListener('change', invFill); }
+      const gcFill = () => { const dl = $('#prjGcList'); if (dl) dl.innerHTML = gcOf().map(g => `<option value="${esc(g.company || '')}">${esc([g.name, g.phone].filter(Boolean).join(' · '))}</option>`).join(''); };
+      gcFill();
+      { const bsel = $('#prjForm [name="board_id"]'); if (bsel) bsel.addEventListener('change', gcFill); }
+      { const gi = $('#prjForm [name="gencon"]'), ri = $('#prjForm [name="gencon_rep"]');
+        const auto = () => { const g = gcOf().find(x => norm(x.company) === norm(gi.value)); if (g && ri && !ri.dataset.typed) ri.value = g.name || ri.value; };
+        if (gi) { gi.addEventListener('change', auto); gi.addEventListener('input', auto); }
+        if (ri) ri.addEventListener('input', () => { ri.dataset.typed = '1'; }); }
       $('#prjForm').onsubmit = (e) => {
         e.preventDefault();
         const fd = Object.fromEntries(new FormData(e.target));
@@ -17534,7 +17568,12 @@ th { font-weight: 600; }
         const others = (bd.projects || []).filter(x => !ex || Number(x.id) !== Number(ex.id));
         if (others.some(x => norm(x.name) === norm(name))) return toast('Tên dự án đã có trong Ban này', 1);
         if (code && others.some(x => norm(x.code) === norm(code))) return toast('Mã dự án đã có trong Ban này', 1);
-        const data = { code, name, location: String(fd.location || '').trim(), investor: String(fd.investor || '').trim(), start: fd.start || '', end: fd.end || '', status: fd.status || '', note: String(fd.note || '').trim() };
+        const gcName = String(fd.gencon || '').trim().replace(/\s+/g, ' ');
+        const data = { code, name, location: String(fd.location || '').trim(), investor: String(fd.investor || '').trim(), gencon: gcName, gencon_rep: String(fd.gencon_rep || '').trim(), start: fd.start || '', end: fd.end || '', status: fd.status || '', note: String(fd.note || '').trim() };
+        // Gắn Dự án vào danh sách Dự án của Tổng thầu đã có (bỏ khỏi Tổng thầu cũ) – mục Tổng thầu & Gói thầu liên quan cập nhật theo
+        if (ex && Number(bd.id) !== Number(bd0.id)) { prjGcSync(bd0, ex.name, ex.name, ''); prjGcSync(bd0, ex.name, ex.name, '', 'investors'); }
+        prjGcSync(bd, ex ? ex.name : name, name, gcName);
+        prjGcSync(bd, ex ? ex.name : name, name, data.investor, 'investors');
         if (ex) {
           if (Number(bd.id) !== Number(bd0.id)) { bd0.projects = (bd0.projects || []).filter(x => Number(x.id) !== Number(ex.id)); if (!Array.isArray(bd.projects)) bd.projects = []; bd.projects.push(Object.assign(ex, data)); }
           else Object.assign(ex, data);
@@ -19382,11 +19421,13 @@ th { font-weight: 600; }
     const ctrSeesGc = isCtr && !!gcOpenOf(u.board_id);
     const gcList = isCtr ? (ctrSeesGc ? (DB.gencons || []).filter(g => Number(g.board_id) === Number(u.board_id)) : []) : visibleGencons();
     const gcEditable = !isCtr && canEditGc();
+    const invList = isCtr ? (ctrSeesGc ? (DB.investors || []).filter(g => Number(g.board_id) === Number(u.board_id)) : []) : (DB.investors || []).filter(g => aid === ALL_BOARDS_ID || Number(g.board_id) === Number(aid));
     // Thẻ công ty: mặc định chỉ hiện dòng tổng, bấm vào mới mở chi tiết (đang tìm kiếm thì tự mở thẻ khớp)
     if (!(S.ctOpen instanceof Set)) S.ctOpen = new Set();
     const ctOpen = (k) => !!q.trim() || S.ctOpen.has(k);
     // Khối lớn (Ban Quản lý / Nhà thầu / Tổng thầu): bấm tiêu đề để mở / thu gọn. Ban Quản lý mặc định thu gọn
-    if (!S.ctSec) S.ctSec = { staff: false, contractor: true, gencon: true };
+    if (!S.ctSec) S.ctSec = { staff: false, contractor: true, gencon: true, investor: true };
+    if (S.ctSec.investor == null) S.ctSec.investor = true;
     // Cột Ban QLDA chỉ cần khi xem nhiều Ban
     const showBan = !isCtr && aid === ALL_BOARDS_ID;
     const secOpen = (k) => !!q.trim() || curTab === k || !!S.ctSec[k];
@@ -19420,6 +19461,10 @@ th { font-weight: 600; }
         ${isCtr && !ctrSeesGc ? '' : `<div class="ho-stat" style="--st-c:#7c3aed" data-ctstat="gencon">
           <div class="hs-top"><span class="hs-l">Tổng thầu</span></div>
           <div class="hs-mid"><div class="hs-val-wrap"><span class="hs-v">${gcList.length}</span><span class="hs-u">đơn vị</span></div></div>
+        </div>
+        <div class="ho-stat" style="--st-c:#c2410c" data-ctstat="investor">
+          <div class="hs-top"><span class="hs-l">Chủ đầu tư</span></div>
+          <div class="hs-mid"><div class="hs-val-wrap"><span class="hs-v">${invList.length}</span><span class="hs-u">đơn vị</span></div></div>
         </div>`}
       </div>
 
@@ -19428,7 +19473,7 @@ th { font-weight: 600; }
           <button type="button" class="on" data-ctab="all">Tất cả</button>
           <button type="button" data-ctab="staff">Ban Quản lý <span class="tab-cnt">${staffList.length}</span></button>
           <button type="button" data-ctab="contractor">Nhà thầu <span class="tab-cnt">${ctrList.length}</span></button>
-          ${isCtr && !ctrSeesGc ? '' : `<button type="button" data-ctab="gencon">Tổng thầu <span class="tab-cnt">${gcList.length}</span></button>`}
+          ${isCtr && !ctrSeesGc ? '' : `<button type="button" data-ctab="gencon">Tổng thầu <span class="tab-cnt">${gcList.length}</span></button><button type="button" data-ctab="investor">Chủ đầu tư <span class="tab-cnt">${invList.length}</span></button>`}
         </div>
         <input type="search" id="ctSearchIn" class="reg-search" placeholder="Tìm theo họ tên, đơn vị, phòng ban, SĐT, email…">
       </div>
@@ -19576,7 +19621,21 @@ th { font-weight: 600; }
           </div>`;
       }
 
+      if ((!isCtr || ctrSeesGc) && (curTab === 'all' || curTab === 'investor')) {
+        const fi = gcFilter(invList, q);
+        html += `
+          <div class="set-card ctr-card gc-list inv-list ct-sec ${secOpen('investor') ? 'open' : ''}" data-sec="investor">
+            <div class="set-head ct-sec-head" role="button" tabindex="0" aria-expanded="${secOpen('investor')}" title="Bấm để xem / thu gọn">
+              <h3><i class="ct-caret" aria-hidden="true">▸</i>Thông tin liên hệ Chủ đầu tư (${fi.length})</h3>
+              <span class="gc-head-acts">${gcEditable && aid !== ALL_BOARDS_ID ? '<button type="button" class="btn sm primary" id="invNewBtn">+ Thêm Chủ đầu tư</button>' : '<span class="pill warn">Danh mục Chủ đầu tư</span>'}</span>
+            </div>
+            <div class="ct-sec-body">${gcCardsHtml(fi, { kind: 'inv', editable: gcEditable, isOpen: ctOpen, empty: invList.length ? 'Không có Chủ đầu tư phù hợp' : 'Chưa có Chủ đầu tư nào' })}</div>
+          </div>`;
+      }
+
       host.innerHTML = html;
+      const inb = $('#invNewBtn', host);
+      if (inb) inb.onclick = () => openGenconModal({ board_id: Number(aid), people: [] }, () => { S.ctTab = curTab; renderContactsView(v); }, { kind: 'inv' });
       const lb = $('#gcLockBtn', host);
       if (lb) lb.onclick = () => toggleGcLock(Number(aid), () => { S.ctTab = curTab; renderContactsView(v); });
       const nb = $('#gcNewBtn', host);
@@ -19602,6 +19661,8 @@ th { font-weight: 600; }
       if (sh && !e.target.closest('a, button')) { toggleSec(sh); return; }
       const ed = e.target.closest('[data-gc-edit]');
       if (ed) { const g = DB.gencons.find(x => x.id === Number(ed.dataset.gcEdit)); if (g) openGenconModal(g, () => { S.ctTab = curTab; renderContactsView(v); }); return; }
+      const ie = e.target.closest('[data-inv-edit]');
+      if (ie) { const g = (DB.investors || []).find(x => x.id === Number(ie.dataset.invEdit)); if (g) openGenconModal(g, () => { S.ctTab = curTab; renderContactsView(v); }, { kind: 'inv' }); return; }
       const head = e.target.closest('.ct-col > .ct-ctr-head');
       if (head && !e.target.closest('a, button')) toggleCard(head);
     };
