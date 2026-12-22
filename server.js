@@ -69,6 +69,8 @@ function makePgStore(url) {
         [key, name, mime, size, data]);
     },
     async delFile(key) { await pool.query('DELETE FROM app_files WHERE key=$1', [key]); },
+    async delChatFile(key) { await pool.query("DELETE FROM app_files WHERE key=$1 OR key LIKE $1 || '.%'", [key]); }, // cả các khúc sau
+    async fileOwner(key) { const r = await pool.query('SELECT name FROM app_files WHERE key=$1', [key]); return r.rows[0] ? r.rows[0].name : null; },
     async listFiles() { return (await pool.query("SELECT key, octet_length(data) AS size FROM app_files WHERE key NOT LIKE 'chat.%' ORDER BY key")).rows.map((r) => ({ key: r.key, size: Number(r.size) || 0 })); }, // không gồm ảnh trong tin nhắn (không sao lưu)
     async listChatFiles() { return (await pool.query("SELECT key, name AS owner FROM app_files WHERE key LIKE 'chat.%'")).rows; },
     async getSession(token) {
@@ -98,6 +100,8 @@ function makeMemStore() {
     async getFile(k) { return files.get(k) || null; },
     async setFile(k, name, mime, size, data) { files.set(k, { name, mime_type: mime, size, data }); },
     async delFile(k) { files.delete(k); },
+    async delChatFile(k) { for (const x of [...files.keys()]) if (x === k || x.startsWith(k + '.')) files.delete(x); },
+    async fileOwner(k) { const f = files.get(k); return f ? f.name : null; },
     async listFiles() { return [...files].filter(([k]) => !k.startsWith('chat.')).map(([key, f]) => ({ key, size: f.size })); },
     async listChatFiles() { return [...files].filter(([k]) => k.startsWith('chat.')).map(([key, f]) => ({ key, owner: f.name })); },
     async getSession(t) { const s = sess.get(t); if (!s) return null; if (s.exp < Date.now()) { sess.delete(t); return null; } return s.actor; },
@@ -425,12 +429,12 @@ async function sealOld(db) {
   }
   return ch;
 }
-const CHAT_FILE = /^chat\.\d{13}\.[a-f0-9]{24}$/; // ảnh trong tin nhắn: chat.<lúc tải lên>.<ngẫu nhiên>
+const CHAT_FILE = /^chat\.\d{13}\.[a-f0-9]{24}$/; // ảnh, file trong tin nhắn: chat.<lúc tải lên>.<ngẫu nhiên>
 const chatFilesOf = (db) => { const r = new Set(); for (const m of db.chats.msgs || []) if (m && m.f) m.f.forEach((x) => r.add(x)); return r; };
 // Xóa hẳn ảnh của những tin không còn (gọi sau khi đã lưu dữ liệu)
-async function dropChatFiles(before, db) { const now = chatFilesOf(db); for (const k of before) if (!now.has(k)) await store.delFile(k); }
+async function dropChatFiles(before, db) { const now = chatFilesOf(db); for (const k of before) if (!now.has(k)) await store.delChatFile(k); }
 // Ảnh tải lên mà không gửi: dọn sau 1 ngày
-async function sweepChatFiles(db) { const used = chatFilesOf(db); for (const f of await store.listChatFiles()) if (!used.has(f.key) && Date.now() - Number(f.key.split('.')[1]) > 864e5) await store.delFile(f.key); }
+async function sweepChatFiles(db) { const used = chatFilesOf(db); for (const f of await store.listChatFiles()) if (!used.has(f.key.split('.').slice(0, 3).join('.')) && Date.now() - Number(f.key.split('.')[1]) > 864e5) await store.delFile(f.key); }
 function chatDrop(db, test) {
   const gone = db.chats.gone = db.chats.gone || {}, now = Date.now(); let n = 0;
   db.chats.msgs = db.chats.msgs.filter((m) => { if (!test(m)) return true; gone[m.id] = [now, m.from]; n++; return false; });
@@ -886,7 +890,7 @@ async function mergeDB(full, sub, actor, ctx) {
       const k = {}; for (const w of to) if (okEnv(s.k[w]) && E[w] && E[w].kid === s.k[w][0]) k[w] = s.k[w].slice(0, 3);
       if (!k[me]) { ctx.badKey = true; continue; }
       // Ảnh kèm theo (đã mã hóa, tải lên trước): chỉ nhận file do chính mình tải và chưa thuộc tin nào
-      const fs = (Array.isArray(s.f) ? s.f : []).slice(0, 10).map(String).filter((x) => CHAT_FILE.test(x));
+      const fs = (Array.isArray(s.f) ? s.f : []).slice(0, 20).map(String).filter((x) => CHAT_FILE.test(x));
       if (fs.length) {
         if (!ctx.chatFiles) { ctx.chatFiles = new Map((await store.listChatFiles()).map((x) => [x.key, x.owner])); for (const m of full.chats.msgs) if (m.f) m.f.forEach((x) => ctx.chatFiles.delete(x)); }
         const f = [...new Set(fs)].filter((x) => ctx.chatFiles.get(x) === me); f.forEach((x) => ctx.chatFiles.delete(x));
@@ -1241,26 +1245,32 @@ app.post('/api/chat/keys', needAuth, midJson, h(async (req, res) => {
   });
   res.json({ ok: true, added: n });
 }));
-// --- Ảnh trong tin nhắn: trình duyệt mã hóa trước khi tải lên, máy chủ chỉ giữ dãy byte không đọc được ---
-const chatRaw = express.raw({ type: '*/*', limit: '8mb' }), chatUps = new Map(); // mỗi tài khoản tối đa 300 ảnh / giờ
-app.post('/api/chat/file', needAuth, h(async (req, res, next) => {
-  const me = actorKey(req.actor), now = Date.now(), u = (chatUps.get(me) || []).filter((t) => now - t < 36e5);
-  if (u.length >= 300) return res.status(429).json({ error: 'many', message: 'Gửi quá nhiều ảnh trong một giờ. Vui lòng thử lại sau.' });
-  u.push(now); chatUps.set(me, u); next();
-}), chatRaw, h(async (req, res) => {
+// --- Ảnh, file (PDF, Word, Excel…) trong tin nhắn: trình duyệt mã hóa trước khi tải lên, máy chủ chỉ giữ dãy byte không đọc được ---
+// Không giới hạn dung lượng: file lớn được chia khúc 8 MB, khúc đầu mang mã file, các khúc sau là <mã>.<số>. Nhờ vậy máy chủ không bao giờ giữ cả file trong bộ nhớ
+const CHAT_PART = 8 * 1048576 + 64, chatRaw = express.raw({ type: '*/*', limit: CHAT_PART }), chatUps = new Map();
+const chatUpOk = (req, res, next) => { // chỉ chặn vòng lặp hỏng: 20000 khúc / giờ mỗi tài khoản
+  const me = actorKey(req.actor), now = Date.now(); let u = chatUps.get(me); if (!u || now - u.t > 36e5) chatUps.set(me, u = { t: now, n: 0 });
+  if (++u.n > 20000) return res.status(429).json({ error: 'many', message: 'Gửi quá nhiều file trong một giờ. Vui lòng thử lại sau.' });
+  next();
+};
+const chatPut = async (req, res, key) => {
   const buf = Buffer.isBuffer(req.body) ? req.body : null;
-  if (!buf || buf.length < 17) return res.status(400).json({ error: 'empty', message: 'Ảnh trống.' });
-  const key = 'chat.' + Date.now() + '.' + crypto.randomBytes(12).toString('hex');
+  if (!buf || buf.length < 17) return res.status(400).json({ error: 'empty', message: 'File trống.' });
   await store.setFile(key, actorKey(req.actor), 'application/octet-stream', buf.length, buf);
   res.json({ ok: true, key });
-}));
-app.get('/api/chat/file/:key', needAuth, h(async (req, res) => {
-  const none = () => res.status(404).json({ error: 'notfound', message: 'Không tìm thấy ảnh.' });
+};
+app.post('/api/chat/file', needAuth, chatUpOk, chatRaw, h((req, res) => chatPut(req, res, 'chat.' + Date.now() + '.' + crypto.randomBytes(12).toString('hex'))));
+app.post('/api/chat/file/:key/:n', needAuth, h(async (req, res, next) => { // khúc tiếp theo: chỉ người đã tải khúc đầu
+  if (!CHAT_FILE.test(req.params.key) || !/^[1-9]\d{0,5}$/.test(req.params.n) || (await store.fileOwner(req.params.key)) !== actorKey(req.actor)) return res.status(404).json({ error: 'notfound', message: 'Không tìm thấy file.' });
+  next();
+}), chatUpOk, chatRaw, h((req, res) => chatPut(req, res, req.params.key + '.' + req.params.n)));
+app.get('/api/chat/file/:key/:n?', needAuth, h(async (req, res) => {
+  const none = () => res.status(404).json({ error: 'notfound', message: 'Không tìm thấy file.' });
   const k = String(req.params.key), me = actorKey(req.actor);
-  if (!CHAT_FILE.test(k)) return none();
+  if (!CHAT_FILE.test(k) || (req.params.n != null && !/^[1-9]\d{0,5}$/.test(req.params.n))) return none();
   const m = (await loadDB()).chats.msgs.find((x) => x && x.f && x.f.includes(k));
   if (!m || !m.to.includes(me)) return none();
-  const row = await store.getFile(k); if (!row || !row.data) return none();
+  const row = await store.getFile(req.params.n ? k + '.' + req.params.n : k); if (!row || !row.data) return none();
   res.set({ 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment', 'Cache-Control': 'private, no-store' }).send(row.data);
 }));
 // --- Xóa tin nhắn: xóa hẳn với mọi người, không giữ bản sao ---
