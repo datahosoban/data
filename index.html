@@ -4122,6 +4122,15 @@ table.bid-tbl thead th:has(> .hf-btn) { padding-left: 23px !important; }
 .hf-o.on { background: var(--brand-l); color: var(--brand-d); font-weight: 600; }
 .hf-o.on em { color: var(--brand-d); }
 .hf-o.emp span { color: var(--ink3); font-style: italic; }
+.hf-o[hidden], .hf-none[hidden] { display: none; }
+.hf-o.act { background: var(--brand-l); box-shadow: inset 2px 0 0 var(--brand); }
+.hf-near { font-style: normal; color: #b45309; font-weight: 700; }
+.hf-sh { font-size: 11px; color: var(--ink3); padding: 0 4px; }
+.hf-sug { gap: 4px; padding: 6px; max-height: min(340px, 55vh); }
+table.bid-tbl thead tr.hf-row th { padding: 4px 5px; background: var(--surface-2); border-bottom: 1.5px solid var(--line-strong); z-index: 3; }
+table.bid-tbl thead tr.hf-row .col-flt-in { min-width: 0; width: 100%; height: 28px; }
+body.dark table.bid-tbl thead tr.hf-row th { background: #172033; }
+table.ho-tbl thead tr.hdr-row th { overflow: visible; }
 .hf-none { padding: 10px 8px; color: var(--ink3); font-size: 12px; text-align: center; }
 .hf-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--surface-2); font-size: 11.8px; }
 .hf-chips[hidden] { display: none; }
@@ -10564,9 +10573,13 @@ th { font-weight: 600; }
     const W = colWStore[tbl] || {};
     let st = $('style.bid-colw', host);
     if (!st) { st = document.createElement('style'); st.className = 'bid-colw'; host.prepend(st); }
+    const pos = host.dataset.rzpos ? $$('thead tr:first-child > th', host).map(th => th.dataset.ck || '') : null;
     const rules = Object.keys(W).map(k => {
-      const w = Math.round(Number(W[k]) || 0);
-      return w ? `#${host.id} table.bid-tbl [data-ck="${String(k).replace(/[^\w-]/g, '')}"]{width:${w}px!important;min-width:${w}px!important;max-width:${w}px!important;white-space:normal!important;overflow-wrap:anywhere}` : '';
+      const w = Math.round(Number(W[k]) || 0), ck = String(k).replace(/[^\w-]/g, '');
+      if (!w) return '';
+      const i = pos ? pos.indexOf(ck) : -1;
+      const sel = `#${host.id} table [data-ck="${ck}"]` + (i >= 0 ? `, #${host.id} table tr > :nth-child(${i + 1}):not([colspan])` : '');
+      return `${sel}{width:${w}px!important;min-width:${w}px!important;max-width:${w}px!important;white-space:normal!important;overflow-wrap:anywhere}`;
     }).join('');
     st.textContent = rules ? `@media (min-width: 761px){${rules}}` : '';
   }
@@ -10598,10 +10611,122 @@ th { font-weight: 600; }
   // ===== Lọc ngay trên tiêu đề cột (nút phễu ở mỗi cột → chọn giá trị) =====
   const HF_EMPTY = '__empty__';
   const hfVal = (d, x) => String(d.get(x) == null ? '' : d.get(x)).trim();
-  const hfMatch = (d, x, v) => d.has ? d.has(x, v) : (v === HF_EMPTY ? !hfVal(d, x) : hfVal(d, x) === v);
+  const hfMatch = (d, x, v) => d.has ? d.has(x, v) : (v === HF_EMPTY ? !hfVal(d, x) : ((d.opts || d.sel) ? hfVal(d, x) === v : norm(hfVal(d, x)).includes(norm(v))));
   const hfPass = (x, defs, state, skip) => defs.every(d => d.k === skip || !state[d.k] || hfMatch(d, x, state[d.k]));
   const HF_IC = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/></svg>';
-  const hfBtn = (d, state) => d ? `<button type="button" class="hf-btn ${state[d.k] ? 'on' : ''}" data-hf="${d.k}" title="Lọc theo ${esc(d.l)}" aria-label="Lọc theo ${esc(d.l)}">${HF_IC}</button>` : '';
+  const hfBtn = () => '';
+  // Hàng ô lọc ngay dưới tiêu đề: cột ít giá trị → ô chọn, còn lại → ô gõ chữ (hiện gợi ý khi gõ)
+  function hfDistinct(d, list) {
+    const set = new Set(); let emp = false;
+    list.forEach(x => { const v = hfVal(d, x); if (v) set.add(v); else emp = true; });
+    const a = Array.from(set).sort((x, y) => x.localeCompare(y, 'vi', { numeric: true })).map(v => ({ v, l: v }));
+    if (emp) a.push({ v: HF_EMPTY, l: '(Trống)' });
+    return a;
+  }
+  function hfRow(keys, defs, state, list) {
+    return `<tr class="flt-row hf-row">${keys.map(k => {
+      const d = defs.find(x => x.k === k);
+      if (!d) return '<th></th>';
+      const cur = state[k] || '';
+      if (d.opts || d.sel) {
+        let opts = d.opts || hfDistinct(d, list);
+        if (cur && !opts.some(o => o.v === cur)) opts = [{ v: cur, l: hfLabel(d, cur) }].concat(opts);
+        return `<th><select class="col-flt-in hf-in ${cur ? 'has-val' : ''}" data-hfin="${k}" aria-label="Lọc ${esc(d.l)}" title="Lọc theo ${esc(d.l)}"><option value="">Tất cả</option>${opts.map(o => `<option value="${esc(o.v)}" ${o.v === cur ? 'selected' : ''}>${esc(o.l)}</option>`).join('')}</select></th>`;
+      }
+      return `<th><input type="text" class="col-flt-in hf-in ${cur ? 'has-val' : ''}" data-hfin="${k}" value="${esc(cur === HF_EMPTY ? '' : cur)}" placeholder="Lọc ${esc(String(d.l).toLowerCase())}…" autocomplete="off" spellcheck="false" aria-label="Lọc ${esc(d.l)}" title="Gõ để lọc · hiện gợi ý"></th>`;
+    }).join('')}</tr>`;
+  }
+  // Gợi ý khi gõ: danh sách giá trị chứa chữ đang gõ (kèm số dòng), ↑ ↓ để chọn, Enter để lấy
+  // So khớp gần đúng (không dấu): chứa nguyên cụm > đủ các từ (đảo thứ tự) > từ gõ sai 1–2 ký tự / gõ dở > gõ tắt theo thứ tự chữ
+  function fzLev(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i]; let best = i;
+      for (let j = 1; j <= b.length; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (cur[j] < best) best = cur[j];
+      }
+      if (best > max) return max + 1;
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+  function fzScore(q, v) {
+    if (!q) return 1;
+    const i = v.indexOf(q);
+    if (i >= 0) return 100 - Math.min(i, 30);
+    const toks = q.split(/\s+/).filter(Boolean);
+    if (toks.length > 1 && toks.every(t => v.includes(t))) return 55;
+    const words = v.split(/[^a-z0-9]+/).filter(Boolean);
+    const near = (t) => words.some(w => {
+      if (w.startsWith(t)) return true;
+      if (t.length < 3) return false;
+      const max = t.length >= 7 ? 2 : 1;
+      return fzLev(t, w, max) <= max || (w.length > t.length && fzLev(t, w.slice(0, t.length), max) <= max);
+    });
+    if (toks.every(near)) return 35;
+    const flat = q.replace(/\s+/g, '');
+    if (flat.length >= 3) {
+      let k = 0; for (let j = 0; j < v.length && k < flat.length; j++) if (v[j] === flat[k]) k++;
+      if (k === flat.length) return 12;
+    }
+    return 0;
+  }
+  function hfSuggest(inp, pairs, onPick, opt) {
+    if (hfPop && hfPop.dataset.from !== 'sug') hfClose();
+    const q = norm(inp.value.trim());
+    if (opt && opt.minLen && q.length < opt.minLen) { if (hfPop && hfPop.dataset.from === 'sug') hfClose(); return; }
+    let arr = pairs.map(([v, n]) => [v, n, fzScore(q, norm(v))]).filter(x => x[2] > 0);
+    arr.sort((a, b) => (b[2] - a[2]) || (b[1] - a[1]) || a[0].localeCompare(b[0], 'vi', { numeric: true }));
+    const total = arr.length; arr = arr.slice(0, 50);
+    if (!arr.length || (arr.length === 1 && norm(arr[0][0]) === q)) { if (hfPop && hfPop.dataset.from === 'sug') hfClose(); return; }
+    let pop = hfPop && hfPop.dataset.from === 'sug' ? hfPop : null;
+    const fresh = !pop;
+    if (fresh) { pop = document.createElement('div'); pop.className = 'hf-pop hf-sug'; pop.dataset.from = 'sug'; pop.setAttribute('role', 'listbox'); }
+    const nNear = arr.filter(x => x[2] < 50).length;
+    pop.innerHTML = `<div class="hf-sh">${q ? `${total} gợi ý cho “${esc(inp.value.trim())}”${nNear ? ` · ${nNear} gần đúng` : ''}` : `Gợi ý · ${total} giá trị`}</div><div class="hf-list">${arr.map(([v, n, sc], i) => `<button type="button" class="hf-o ${i === 0 && q ? 'act' : ''}" data-v="${esc(v)}" role="option"><span>${esc(v)}</span><em>${q && sc < 50 ? '<i class="hf-near" title="Gần đúng">≈</i> ' : ''}${n}</em></button>`).join('')}${total > arr.length ? `<div class="hf-none">… còn ${total - arr.length} giá trị, gõ thêm để thu hẹp</div>` : ''}</div>`;
+    if (fresh) hfPlace(pop, inp);
+    else { const r = inp.getBoundingClientRect(); pop.style.left = Math.min(Math.max(8, r.left), window.innerWidth - pop.offsetWidth - 8) + 'px'; pop.style.top = (r.bottom + 4) + 'px'; }
+    pop.style.width = Math.min(Math.max(inp.getBoundingClientRect().width, 280), 420, window.innerWidth - 16) + 'px';
+    $$('.hf-o', pop).forEach(b => { b.onpointerdown = (e) => e.preventDefault(); b.onclick = () => { hfClose(); onPick(b.dataset.v); }; });
+  }
+  // Gắn gợi ý cho một ô tìm kiếm bất kỳ: pairsFn() → [[giá trị, số dòng]], chọn → điền vào ô rồi tìm
+  function hfAttachSug(inp, pairsFn, opt) {
+    if (!inp || inp.dataset.sug) return;
+    inp.dataset.sug = '1';
+    inp.setAttribute('autocomplete', 'off');
+    const pick = (val) => { inp.value = val; hfClose(); inp.dispatchEvent(new Event('input', { bubbles: true })); };
+    const sug = () => hfSuggest(inp, pairsFn(), pick, Object.assign({ minLen: 1 }, opt || {}));
+    inp.addEventListener('focus', () => { if (!hfMute) sug(); });
+    inp.addEventListener('input', () => { if (document.activeElement === inp) sug(); });
+    inp.addEventListener('keydown', (e) => { hfSugKey(e, pick); });
+    inp.addEventListener('blur', () => setTimeout(() => { const ae = document.activeElement; if (hfPop && hfPop.dataset.from === 'sug' && !(ae && ae.matches && ae.matches('[data-sug], .hf-in, [data-cf]'))) hfClose(); }, 120));
+  }
+  const hfPairs = (list, getters) => {
+    const m = new Map();
+    list.forEach(x => {
+      const seen = new Set();
+      getters.forEach(g => { const v = String(g(x) || '').replace(/\s+/g, ' ').trim(); if (v && v.length <= 160 && !seen.has(v)) { seen.add(v); m.set(v, (m.get(v) || 0) + 1); } });
+    });
+    return Array.from(m.entries());
+  };
+  function hfSugKey(e, onPick) {
+    if (!hfPop || hfPop.dataset.from !== 'sug') return false;
+    const items = $$('.hf-o', hfPop);
+    let i = items.findIndex(b => b.classList.contains('act'));
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      i = e.key === 'ArrowDown' ? Math.min(items.length - 1, i + 1) : Math.max(0, i - 1);
+      items.forEach((b, j) => b.classList.toggle('act', j === i));
+      if (items[i]) items[i].scrollIntoView({ block: 'nearest' });
+      return true;
+    }
+    if (e.key === 'Enter' && i >= 0 && items[i]) { e.preventDefault(); const v = items[i].dataset.v; hfClose(); onPick(v); return true; }
+    if (e.key === 'Escape') { e.preventDefault(); hfClose(); return true; }
+    return false;
+  }
+  var hfFocus = null, hfT = null, hfMute = false;
   const hfLabel = (d, v) => { if (v === HF_EMPTY) return '(Trống)'; const o = d.opts && d.opts.find(x => x.v === v); return o ? o.l : v; };
   let hfPop = null;
   function hfClose() {
@@ -10612,8 +10737,8 @@ th { font-weight: 600; }
     window.removeEventListener('resize', hfClose);
     window.removeEventListener('scroll', hfScroll, true);
   }
-  function hfOutside(e) { if (hfPop && !hfPop.contains(e.target) && !e.target.closest('.hf-btn, .hf-mbtn')) hfClose(); }
-  function hfKey(e) { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); hfClose(); } }
+  function hfOutside(e) { if (hfPop && !hfPop.contains(e.target) && !e.target.closest('.hf-btn, .hf-mbtn, .hf-in, [data-cf], [data-sug]')) hfClose(); }
+  function hfKey(e) { if (e.key === 'Escape' && !(hfPop && hfPop.dataset.from === 'sug')) { e.stopPropagation(); e.preventDefault(); hfClose(); } }
   function hfScroll(e) { if (hfPop && !hfPop.contains(e.target)) hfClose(); }
   function hfPlace(pop, btn) {
     document.body.appendChild(pop); hfPop = pop;
@@ -10683,6 +10808,40 @@ th { font-weight: 600; }
   // Gắn nút phễu trên tiêu đề + dòng "Đang lọc" (bỏ từng điều kiện / xóa tất cả)
   function hfBind(host, box, defs, poolOf, state, onChange) {
     upSave();
+    const keep = (k, sug) => { const el = k ? $(`[data-hfin="${k}"]`, host) : null; hfFocus = { hostId: host.id, k, sug, s: el && el.selectionStart, e: el && el.selectionEnd, sl: host.scrollLeft, st: host.scrollTop }; };
+    const fr = $('thead tr.hf-row', host);
+    if (fr) { const t = fr.offsetTop; $$('th', fr).forEach(th => { th.style.top = t + 'px'; }); }
+    const sugOf = {};
+    $$('[data-hfin]', host).forEach(el => {
+      const d = defs.find(x => x.k === el.dataset.hfin);
+      if (!d) return;
+      el.onclick = (e) => e.stopPropagation();
+      if (el.tagName === 'SELECT') {
+        el.onchange = () => { if (el.value) state[d.k] = el.value; else delete state[d.k]; keep(null); onChange(); };
+        return;
+      }
+      const apply = (v, sug) => { clearTimeout(hfT); v = String(v || '').trim(); if (v) state[d.k] = v; else delete state[d.k]; keep(d.k, sug); onChange(); };
+      const pick = (v) => { el.value = v; apply(v, false); };
+      const pairs = () => { const m = new Map(); poolOf(d.k).forEach(x => { const v = hfVal(d, x); if (v) m.set(v, (m.get(v) || 0) + 1); }); return Array.from(m.entries()).sort((a, b) => a[0].localeCompare(b[0], 'vi', { numeric: true })); };
+      const sug = () => hfSuggest(el, pairs(), pick);
+      sugOf[d.k] = sug;
+      el.onfocus = () => { if (!hfMute) sug(); };
+      el.oninput = () => { el.classList.toggle('has-val', !!el.value.trim()); sug(); clearTimeout(hfT); hfT = setTimeout(() => apply(el.value, true), 260); };
+      el.onkeydown = (e) => {
+        if (hfSugKey(e, pick)) return;
+        if (e.key === 'Enter') { e.preventDefault(); hfClose(); apply(el.value, false); }
+      };
+    });
+    if (hfFocus && hfFocus.hostId === host.id) {
+      const f = hfFocus; hfFocus = null;
+      host.scrollLeft = f.sl; host.scrollTop = f.st;
+      const el = f.k ? $(`[data-hfin="${f.k}"]`, host) : null;
+      if (el) {
+        hfMute = true; el.focus({ preventScroll: true }); hfMute = false;
+        try { if (f.s != null) el.setSelectionRange(f.s, f.e); } catch (_) { }
+        if (f.sug && sugOf[f.k]) sugOf[f.k](); else if (hfPop && hfPop.dataset.from === 'sug') hfClose();
+      } else if (hfPop && hfPop.dataset.from === 'sug') hfClose();
+    }
     $$('[data-hf]', host).forEach(b => {
       const d = defs.find(x => x.k === b.dataset.hf);
       b.classList.toggle('on', !!state[b.dataset.hf]);
@@ -10716,10 +10875,11 @@ th { font-weight: 600; }
       if (c.k === 'method') return { k: c.k, l: c.l, get: p => bidFg(p) };
       if (c.k === 'handler') return { k: c.k, l: c.l, get: p => bidHandler(p) };
       if (c.k === 'tmdt_in' || c.k === 'tmdt_out') { const sc = c.k === 'tmdt_in' ? 'in' : 'out'; return { k: c.k, l: c.l, get: p => p.tmdt_scope === sc ? 'X' : '', opts: [{ v: 'X', l: 'Có đánh dấu (X)' }, { v: HF_EMPTY, l: '(Trống)' }] }; }
-      if (c.td) return { k: c.k, l: c.l, get: p => (p.task_detail || {})[c.td] };
-      return { k: c.k, l: c.l, get: p => p[c.k] };
-    });
-    if (isAll) fltDefs.unshift({ k: '_board', l: 'Ban QLDA', get: p => boardName(p.board_id) });
+      const sel = ['pic', 'head_board', 'leader_policy', 'leader_approve', 'td_status', 'td_priority', 'td_importance', 'td_dept', 'td_requester'].includes(c.k) ? 1 : 0;
+      if (c.td) return { k: c.k, l: c.l, sel, get: p => (p.task_detail || {})[c.td] };
+      return { k: c.k, l: c.l, sel, get: p => p[c.k] };
+    }).map(d => (d.k === 'method' || d.k === 'handler') ? { ...d, sel: 1 } : d);
+    if (isAll) fltDefs.unshift({ k: '_board', l: 'Ban QLDA', sel: 1, get: p => boardName(p.board_id) });
     // Lọc theo tuần trình Chủ trương (từ file Chủ trương đã nhập) – ô chọn trên thanh tìm kiếm
     const ctWeeks = Array.from(new Set(allList.flatMap(p => Array.isArray(p.ct_weeks) ? p.ct_weeks : []))).sort((a, b) => ctWeekKey(b) - ctWeekKey(a));
     if (ctWeeks.length) fltDefs.push({ k: 'ct_week', l: 'Tuần trình Chủ trương', get: p => p.ct_week, has: (p, val) => Array.isArray(p.ct_weeks) && p.ct_weeks.includes(val), opts: ctWeeks.map(w => ({ v: w, l: w + (ctWeekRange(w) ? ` (${ctWeekRange(w)})` : '') })) });
@@ -10865,7 +11025,7 @@ th { font-weight: 600; }
       const foot = (isAll ? '<td data-ck="_board"></td>' : '') + visCols.map((c, i) => (i === 0 ? '<td class="c">Tổng</td>' : (c.sum ? `<td class="num">${fmtMoney(tot[c.k] || 0)}</td>` : '<td></td>')).replace(/^<td/, `<td data-ck="${c.k}"`)).join('');
       host.innerHTML = `
         <table class="bid-tbl">
-          <thead><tr class="r1">${r1}</tr>${hasSub ? `<tr class="r2">${r2}</tr>` : ''}</thead>
+          <thead><tr class="r1">${r1}</tr>${hasSub ? `<tr class="r2">${r2}</tr>` : ''}${hfRow((isAll ? ['_board'] : []).concat(visCols.map(c => c.k)), fltDefs, S.bidFlt, allList)}</thead>
           <tbody>
             ${rows || `<tr><td colspan="${span}" class="c muted" style="padding:22px">${allList.length ? 'Không có gói thầu khớp bộ lọc' : 'Chưa có gói thầu nào'}</td></tr>`}
           </tbody>
@@ -10894,6 +11054,7 @@ th { font-weight: 600; }
 
     if ($('#bidCtW', v)) $('#bidCtW', v).onchange = (e) => { if (e.target.value) S.bidFlt.ct_week = e.target.value; else delete S.bidFlt.ct_week; drawTable(); };
     const q = $('#bidQ', v);
+    hfAttachSug(q, () => hfPairs(allList, [p => p.mysgr_no, p => p.content, p => p.project_name, p => p.contractor_name, p => p.pic, p => bidHandler(p), p => bidFg(p)]));
     let qT = null;
     q.addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(() => { S.bidQ = q.value; drawTable(); }, 120); });
     if ($('#bidDupBtn', v)) $('#bidDupBtn', v).onclick = () => { S.bidDup = !S.bidDup; rerender(); };
@@ -13227,7 +13388,7 @@ th { font-weight: 600; }
       { k: 'ph', l: 'Phát hành', get: d => (d.ph || []).length ? 'yes' : 'no', opts: [{ v: 'yes', l: 'Đã có lượt phát hành' }, { v: 'no', l: 'Chưa phát hành' }] },
       { k: 'lk', l: 'Link', c: 1, get: d => d.link_ph ? 'yes' : 'no', opts: [{ v: 'yes', l: 'Có link thư mục' }, { v: 'no', l: 'Chưa có link' }] }
     ];
-    const fltDefs = DCOLS.filter(c => c.get).map(c => ({ k: c.k, l: c.l, get: c.get, opts: c.opts }));
+    const fltDefs = DCOLS.filter(c => c.get).map(c => ({ k: c.k, l: c.l, get: c.get, opts: c.opts, sel: ['_board', 'bm', 'ban', 'st', 'don_vi'].includes(c.k) ? 1 : 0 }));
     // Không có cột riêng → chỉ lọc qua nút "Lọc" (điện thoại)
     fltDefs.push({ k: 'ma_hm', l: 'Hạng mục (Mã HM)', get: d => d.ma_hm, x: 1 }, { k: 'gd', l: 'Giai đoạn', get: d => d.gd, x: 1 }, { k: 'nguoi_giao', l: 'Người giao', get: d => d.nguoi_giao, x: 1 });
     const fdef = (k) => fltDefs.find(d => d.k === k);
@@ -13307,7 +13468,7 @@ th { font-weight: 600; }
       const span = 10 + (isAll ? 1 : 0);
       host.innerHTML = `
         <table class="bid-tbl dwg-tbl">
-          <thead><tr class="r1">${DCOLS.map(c => `<th data-ck="${c.k}" class="hh ${c.c ? 'c' : ''} ${c.w ? 'w' : ''}">${esc(c.l)}${hfBtn(fdef(c.k), S.dwgFlt)}${colRz(c.k)}</th>`).join('')}</tr></thead>
+          <thead><tr class="r1">${DCOLS.map(c => `<th data-ck="${c.k}" class="hh ${c.c ? 'c' : ''} ${c.w ? 'w' : ''}">${esc(c.l)}${hfBtn(fdef(c.k), S.dwgFlt)}${colRz(c.k)}</th>`).join('')}</tr>${hfRow(DCOLS.map(c => c.k), fltDefs, S.dwgFlt, allList)}</thead>
           <tbody>${rows || `<tr><td colspan="${span}" class="c muted" style="padding:22px">${allList.length ? 'Không có hồ sơ khớp bộ lọc' : (canImp ? 'Chưa có dữ liệu – bấm “⬆ Nhập dữ liệu” và chọn file Excel Tra cứu hồ sơ' : 'Chưa có dữ liệu – Bộ phận Hành chính sẽ nhập từ file Excel')}</td></tr>`}</tbody>
         </table>`;
       colWApply(host, 'dwg');
@@ -13324,6 +13485,7 @@ th { font-weight: 600; }
     drawTable();
     $('#dwgHfM', v).onclick = (e) => hfMenu(e.currentTarget, fltDefs, (k) => filtered(k), S.dwgFlt, drawTable);
     const q = $('#dwgQ', v);
+    hfAttachSug(q, () => hfPairs(allList, [d => d.ma, d => d.ten, d => d.don_vi, d => d.nguoi_giao, d => d.bm]));
     let qT = null;
     q.addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(() => { S.dwgQ = q.value; drawTable(); }, 120); });
     $$('[data-dwg-st]', v).forEach(el => {
@@ -13393,9 +13555,9 @@ th { font-weight: 600; }
       if (c.k === 'status') return { k: c.k, l: c.l, get: s => setStatus(s), opts: SET_STATUS.map(x => ({ v: x, l: x })) };
       if (c.k === 'rec') return { k: c.k, l: c.l, get: s => { const r = setRec(s); return r ? (r.doc_no || '#' + r.id) : ''; } };
       if (c.k === 'paid_remain') return { k: c.k, l: c.l, get: s => Number(s.paid_remain || 0) > 0 ? 'yes' : 'no', opts: [{ v: 'yes', l: 'Còn giá trị phải thanh toán' }, { v: 'no', l: 'Đã thanh toán hết' }] };
-      return { k: c.k, l: c.l, get: s => s[c.k] };
+      return { k: c.k, l: c.l, sel: c.k === 'pic' ? 1 : 0, get: s => s[c.k] };
     });
-    if (isAll) fltDefs.unshift({ k: '_board', l: 'Ban QLDA', get: s => boardName(s.board_id) });
+    if (isAll) fltDefs.unshift({ k: '_board', l: 'Ban QLDA', sel: 1, get: s => boardName(s.board_id) });
     const fdef = (k) => fltDefs.find(d => d.k === k);
     const filtered = (skip) => {
       const nq = norm(S.setQ || '');
@@ -13558,7 +13720,7 @@ th { font-weight: 600; }
       const foot = (isAll ? '<td data-ck="_board"></td>' : '') + visCols.map((c, i) => (i === 0 ? '<td class="c">Tổng</td>' : (c.sum ? `<td class="num">${fmtMoney(tot[c.k] || 0)}</td>` : '<td></td>')).replace(/^<td/, `<td data-ck="${c.k}"`)).join('');
       host.innerHTML = `
         <table class="bid-tbl">
-          <thead><tr class="r1">${thead}</tr></thead>
+          <thead><tr class="r1">${thead}</tr>${hfRow((isAll ? ['_board'] : []).concat(visCols.map(c => c.k)), fltDefs, S.setFlt, allList)}</thead>
           <tbody>
             ${rows || `<tr><td colspan="${span}" class="c muted" style="padding:22px">${allList.length ? 'Không có hồ sơ khớp bộ lọc' : 'Chưa có hồ sơ Thanh quyết toán nào'}</td></tr>`}
           </tbody>
@@ -13586,6 +13748,7 @@ th { font-weight: 600; }
     drawTable();
 
     const q = $('#setQ', v);
+    hfAttachSug(q, () => hfPairs(allList, [s => s.contract_no, s => s.content, s => s.project_name, s => s.contractor_name, s => s.pic]));
     let qT = null;
     q.addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(() => { S.setQ = q.value; drawTable(); }, 120); });
     $$('[data-sst]', v).forEach(el => {
@@ -15830,19 +15993,19 @@ th { font-weight: 600; }
           <input type="search" class="col-flt-in ms-q ${cf.q ? 'has-val' : ''}" data-cf="q" value="${esc(cf.q || '')}" placeholder="Tìm số hồ sơ, nhà thầu, hợp đồng, người giữ…" autocomplete="off">
           <button type="button" class="btn sm ms-flt-btn ${S.hoFltOpen ? 'on' : ''}" id="hoFltTgl" aria-expanded="${!!S.hoFltOpen}">Bộ lọc${(() => { const n = Object.entries(cf).filter(([k, x]) => k !== 'q' && String(x || '').trim()).length; return n ? ` <b class="ms-cnt">${n}</b>` : ''; })()}</button>
         </div>
-        <div class="ho-tbl-wrap">
+        <div class="ho-tbl-wrap" id="hoWrap" data-rzpos="1">
           <table class="ho-tbl">
             <thead>
               <tr class="hdr-row">
-                <th class="c" style="width:44px">STT</th>
-                <th>Số Hồ sơ</th>
-                <th>Trạng thái / Bộ phận</th>
-                <th>Hợp đồng / Nhà thầu</th>
-                <th>Loại Hồ sơ</th>
-                <th class="num" title="Giá trị đề nghị (VNĐ)">Giá trị (VNĐ)</th>
-                <th>Người đang giữ</th>
-                ${showPostCol ? '<th>5. Hậu kiểm</th>' : ''}
-                <th>Ngày nộp</th>
+                <th class="c" style="width:44px" data-ck="stt">STT${colRz('stt')}</th>
+                <th data-ck="doc_no">Số Hồ sơ${colRz('doc_no')}</th>
+                <th data-ck="stage">Trạng thái / Bộ phận${colRz('stage')}</th>
+                <th data-ck="contractor">Hợp đồng / Nhà thầu${colRz('contractor')}</th>
+                <th data-ck="doc_type">Loại Hồ sơ${colRz('doc_type')}</th>
+                <th class="num" title="Giá trị đề nghị (VNĐ)" data-ck="amount">Giá trị (VNĐ)${colRz('amount')}</th>
+                <th data-ck="holder">Người đang giữ${colRz('holder')}</th>
+                ${showPostCol ? `<th data-ck="post">5. Hậu kiểm${colRz('post')}</th>` : ''}
+                <th data-ck="date">Ngày nộp${colRz('date')}</th>
               </tr>
               <tr class="flt-row">
                 <th></th>
@@ -15933,6 +16096,31 @@ th { font-weight: 600; }
     if ($('#hoPrjSel', v)) $('#hoPrjSel', v).onchange = (e) => { S.hoPrj = e.target.value; renderHandoverView(v); };
     $$('[data-psub]', v).forEach(btn => btn.onclick = () => { S.postSub = btn.dataset.psub; renderHandoverView(v); });
 
+    { const hw = $('#hoWrap', v); if (hw) { colWApply(hw, 'ho'); colWBind(hw, 'ho'); } }
+    hfAttachSug($('input[data-cf="q"]', v), () => hfPairs(vis, [r => r.doc_no, r => r.contractor, r => r.contract, r => r.contract_name, r => anonActor(r.holder) || r.holder]));
+    // Gợi ý khi gõ ở hàng lọc của bảng Giao nhận
+    const HO_SUG = {
+      doc_no: r => r.doc_no, stage: r => stageMeta(r.stage).label, contractor: r => r.contractor,
+      holder: r => anonActor(r.holder) || r.holder, post: r => (showPostCol ? postStatusLabel(r) : '')
+    };
+    $$('input[data-cf]', v).forEach(inp => {
+      const get = HO_SUG[inp.dataset.cf];
+      if (!get) return;
+      inp.setAttribute('autocomplete', 'off');
+      const pairs = () => {
+        const k = inp.dataset.cf, old = S.colFilters[k];
+        S.colFilters[k] = '';
+        let pool; try { pool = getFiltered(); } finally { S.colFilters[k] = old; }
+        const m = new Map(); pool.forEach(r => { const x = String(get(r) || '').trim(); if (x) m.set(x, (m.get(x) || 0) + 1); });
+        return Array.from(m.entries()).sort((a, b) => a[0].localeCompare(b[0], 'vi', { numeric: true }));
+      };
+      const pick = (val) => { inp.value = val; inp.dispatchEvent(new Event('input')); hfClose(); };
+      const sug = () => hfSuggest(inp, pairs(), pick);
+      inp.addEventListener('focus', sug);
+      inp.addEventListener('input', () => { if (!hfPop || hfPop.dataset.from === 'sug' || document.activeElement === inp) sug(); });
+      inp.addEventListener('keydown', (e) => { hfSugKey(e, pick); });
+      inp.addEventListener('blur', () => setTimeout(() => { if (hfPop && hfPop.dataset.from === 'sug' && document.activeElement !== inp) hfClose(); }, 120));
+    });
     $$('[data-cf]', v).forEach(inp => {
       const onColFlt = () => {
         S.colFilters[inp.dataset.cf] = inp.value;
@@ -18792,6 +18980,7 @@ th { font-weight: 600; }
 
     // Ô tìm kiếm: chỉ vẽ lại khi ngừng gõ để không mất con trỏ
     let qTimer = null;
+    hfAttachSug($('#arcQ', v), () => hfPairs(allDocs, [d => d.contractor, d => d.contract, d => d.title, d => d.ref_no, d => d.pdf ? d.pdf.name : '']));
     $('#arcQ', v).oninput = (e) => {
       clearTimeout(qTimer);
       const val = e.target.value;
