@@ -657,6 +657,32 @@ app.post('/api/ping', jsonBody, async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+// --- Tùy chỉnh giao diện riêng của từng tài khoản (cột ẩn/hiện, độ rộng cột, bộ lọc, giao diện tối…) ---
+const PREF_PREFIX = DB_KEY + '_PREF:';
+app.get('/api/prefs', async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    const actor = await getActor(req);
+    if (!actor) return res.status(401).json({ error: 'auth' });
+    const r = await store.getKV(PREF_PREFIX + actorKey(actor));
+    let prefs = null;
+    try { prefs = r && r.value ? JSON.parse(r.value) : null; } catch (_) { prefs = null; }
+    res.json({ prefs });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/prefs', jsonBody, async (req, res) => {
+  try {
+    const actor = await getActor(req);
+    if (!actor) return res.status(401).json({ error: 'auth' });
+    const p = req.body && req.body.prefs;
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return res.status(400).json({ error: 'bad_prefs' });
+    const str = JSON.stringify(p);
+    if (str.length > 256 * 1024) return res.status(413).json({ error: 'too_large' });
+    await store.setKV(PREF_PREFIX + actorKey(actor), str);
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 // --- Kiểm tra tên đăng nhập còn trống (Admin / Hành chính tạo tài khoản: so trên toàn hệ thống, kể cả tài khoản ẩn) ---
 app.get('/api/username-free', async (req, res) => {
   try {

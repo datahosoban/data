@@ -4093,6 +4093,51 @@ th:hover .bid-hx, .bid-hx:focus-visible { opacity: 1; }
 .bid-no.st-approved { color: var(--good-t); background: var(--good-l); border-color: #86efac; }
 .bid-no.st-overdue { color: var(--crit-t); background: var(--crit-l); border-color: #fca5a5; }
 .bid-legend .bid-no { font-size: 11px; padding: 1px 8px; }
+.np-xp { white-space: nowrap; }
+.np-xp.primary { box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent); }
+.hf-btn { position: absolute; top: 4px; left: 3px; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--ink3); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; opacity: .4; z-index: 5; }
+th:hover > .hf-btn, .hf-btn:focus-visible { opacity: 1; }
+.hf-btn:hover { background: var(--brand-l); color: var(--brand-d); }
+.hf-btn.on { opacity: 1; background: var(--brand); color: #fff; }
+.hf-btn:focus-visible { outline: 2px solid var(--brand); }
+table.bid-tbl thead th:has(> .hf-btn) { padding-left: 23px !important; }
+.hf-pop { position: fixed; z-index: 400; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: 0 14px 38px rgba(15, 23, 42, .2); padding: 8px; display: flex; flex-direction: column; gap: 6px; max-height: min(420px, 70vh); font-size: 12.6px; }
+.hf-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 4px; }
+.hf-h b { font-weight: 600; color: var(--ink); display: inline-flex; align-items: center; gap: 5px; }
+.hf-x { font: inherit; font-size: 11.5px; border: 0; background: var(--crit-l); color: var(--crit-t); border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+.hf-q { height: 32px; border: 1px solid var(--line-strong); border-radius: 8px; padding: 0 10px; font: inherit; background: var(--surface); color: var(--ink); }
+.hf-list { overflow: auto; display: flex; flex-direction: column; gap: 1px; min-height: 0; }
+.hf-o { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; text-align: left; font: inherit; border: 0; background: transparent; color: var(--ink); padding: 6px 8px; border-radius: 7px; cursor: pointer; }
+.hf-o span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hf-o em { font-style: normal; font-size: 11px; color: var(--ink3); flex: 0 0 auto; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hf-o:hover { background: var(--surface-2); }
+.hf-o.on { background: var(--brand-l); color: var(--brand-d); font-weight: 600; }
+.hf-o.on em { color: var(--brand-d); }
+.hf-o.emp span { color: var(--ink3); font-style: italic; }
+.hf-none { padding: 10px 8px; color: var(--ink3); font-size: 12px; text-align: center; }
+.hf-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--surface-2); font-size: 11.8px; }
+.hf-chips[hidden] { display: none; }
+.hf-chips-l { color: var(--ink3); display: inline-flex; align-items: center; gap: 4px; }
+.hf-chip { font: inherit; display: inline-flex; align-items: center; gap: 3px; border: 1px solid var(--brand); background: var(--brand-l); color: var(--brand-d); border-radius: 999px; padding: 2px 9px; cursor: pointer; max-width: 320px; }
+.hf-chip span { color: var(--ink2); white-space: nowrap; }
+.hf-chip b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hf-chip i { font-style: normal; margin-left: 2px; opacity: .7; }
+.hf-chip:hover { background: var(--crit-l); border-color: #fca5a5; color: var(--crit-t); }
+.hf-clear { font: inherit; border: 0; background: transparent; color: var(--crit-t); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.hf-sel { height: 34px; border-radius: 9px; font-size: 12.4px; max-width: 260px; }
+.hf-sel.has-val { border-color: var(--brand); background-color: var(--brand-l); color: var(--brand-d); }
+.hf-mbtn { display: none; }
+@media (max-width: 760px) { .hf-mbtn { display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto; } .bid-rz { display: none; } .hf-btn { opacity: .7; top: 2px; left: 1px; } }
+body.dark .hf-pop { box-shadow: 0 14px 38px rgba(0, 0, 0, .5); }
+.bid-rz { position: absolute; top: 0; right: -4px; width: 9px; height: 100%; cursor: col-resize; z-index: 4; touch-action: none; }
+.bid-rz::after { content: ''; position: absolute; top: 22%; bottom: 22%; left: 4px; width: 2px; border-radius: 2px; background: var(--brand); opacity: 0; transition: opacity .15s; }
+th:hover > .bid-rz::after { opacity: .3; }
+.bid-rz:hover::after, .bid-rz.on::after { opacity: 1; top: 0; bottom: 0; }
+body.bid-rzing, body.bid-rzing * { cursor: col-resize !important; user-select: none !important; }
+.bid-lgb { font-family: inherit; cursor: pointer; transition: box-shadow .15s, filter .15s; }
+.bid-lgb b { font-weight: 700; margin-left: 2px; }
+.bid-lgb:hover { filter: brightness(.97); box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 14%, transparent); }
+.bid-lgb.on { box-shadow: 0 0 0 2px currentColor; font-weight: 600; }
 .np-flt-sec { flex-basis: 100%; width: 100%; grid-column: 1 / -1; font-size: 11.5px; font-weight: 600; color: var(--brand-d); padding-top: 6px; margin-top: 2px; border-top: 1px dashed var(--line); }
 .bid-td .bi-st { font-size: 11px; }
 .bid-dupbtn { font: inherit; font-size: 11px; font-weight: 600; margin-left: 6px; padding: 2px 10px; border-radius: 999px; border: 1px solid #fdba74; background: #fff7ed; color: #c2410c; cursor: pointer; transition: background .15s, box-shadow .15s; }
@@ -5446,6 +5491,12 @@ th { font-weight: 600; }
           updatedAt = new Date().toISOString(); persist();
         }
         return J(200, { updated_at: updatedAt });
+      }
+      if (path === '/api/prefs') {
+        const K_PF = 'QLCP_LOCAL_PREFS_V1', ak = s.type === 'contractor' ? 'c:' + s.contractorId : 'u:' + s.userId;
+        let P; try { P = JSON.parse(localStorage.getItem(K_PF) || '{}') || {}; } catch (_) { P = {}; }
+        if (m === 'POST') { if (!b.prefs || typeof b.prefs !== 'object') return J(400, { error: 'bad_prefs' }); P[ak] = b.prefs; try { localStorage.setItem(K_PF, JSON.stringify(P)); } catch (_) { } return J(200, { ok: true }); }
+        return J(200, { prefs: P[ak] || null });
       }
       if (path === '/api/contractor-actor') { s.actorId = b.personId; setS(s); return J(200, { ok: true }); }
       if (path === '/api/change-password') {
@@ -7347,6 +7398,7 @@ th { font-weight: 600; }
         viewMode: S.viewMode || 'auto'
       }));
     } catch (_) {}
+    upSave();
   }
 
   // ==================== 3. PHÂN QUYỀN, BAN QLDA & NHẬT KÝ ====================
@@ -7358,6 +7410,8 @@ th { font-weight: 600; }
 
   // Đăng xuất / hủy phiên: đưa toàn bộ trạng thái đăng nhập về mặc định
   function resetSession() {
+    if (upFor && upT) { clearTimeout(upT); upT = null; upPush(); }
+    upFor = null; upLastJson = '';
     lateAlertShownFor = null;
     tnMode = null;
     if (lateSeenIds) lateSeenIds.clear();
@@ -10327,12 +10381,15 @@ th { font-weight: 600; }
 
   // Cửa sổ Ẩn / hiện cột dùng chung (Nội nghiệp): chia nhóm, đánh dấu cột chính, nút Đề xuất / Tất cả / Bỏ chọn
   const npDefaultHidden = (cols) => cols.filter(c => c.k !== 'stt' && !c.main).map(c => c.k);
-  function npColModal(title, cols, groups, hiddenArr, onSave) {
+  function npColModal(title, cols, groups, hiddenArr, onSave, extra) {
     const cur = new Set(hiddenArr);
     const pick = cols.filter(c => c.k !== 'stt');
     const nMain = pick.filter(c => c.main).length;
+    // Bộ cột đặt sẵn khác (vd: Theo file Chủ trương) – bấm lần nữa trả về bộ cột cá nhân lúc mở
+    const xps = ((extra && extra.presets) || []).map(x => ({ ...x, set: new Set(x.cols.filter(k => pick.some(c => c.k === k))) })).filter(x => x.set.size);
     UI.openModal(title, `
       <div class="np-colbar">
+        ${xps.map(x => `<button type="button" class="btn sm np-xp" data-xp="${x.k}" aria-pressed="false">${esc(x.l)} · ${x.set.size} cột</button>`).join('')}
         <button type="button" class="btn sm primary" data-preset="main">★ Đề xuất · ${nMain} cột chính</button>
         <button type="button" class="btn sm" data-preset="all">Tất cả</button>
         <button type="button" class="btn sm" data-preset="none">Bỏ chọn</button>
@@ -10353,6 +10410,8 @@ th { font-weight: 600; }
         <button type="button" class="btn primary" id="npColSave">Áp dụng</button>
       </div>`);
     const boxes = $$('#npColPick input');
+    const own0 = boxes.map(b => b.checked); // bộ cột cá nhân lúc mở
+    const isSet = (set) => boxes.every(b => b.checked === set.has(b.value));
     const sync = () => {
       const n = boxes.filter(b => b.checked).length;
       $('#npColCnt').textContent = `Đang chọn ${n}/${boxes.length} cột`;
@@ -10361,8 +10420,21 @@ th { font-weight: 600; }
         t.textContent = gb.every(b => b.checked) ? 'Bỏ cả nhóm' : 'Chọn cả nhóm';
       });
       const isMain = boxes.every(b => b.checked === !!(pick.find(c => c.k === b.value) || {}).main);
-      $$('.np-colbar [data-preset]').forEach(b => b.classList.toggle('primary', b.dataset.preset === 'main' ? isMain : (b.dataset.preset === 'all' ? n === boxes.length && !isMain : false)));
+      const xOn = xps.find(x => isSet(x.set));
+      $$('.np-colbar [data-preset]').forEach(b => b.classList.toggle('primary', !xOn && (b.dataset.preset === 'main' ? isMain : (b.dataset.preset === 'all' ? n === boxes.length && !isMain : false))));
+      $$('.np-colbar [data-xp]').forEach(b => {
+        const on = !!xOn && xOn.k === b.dataset.xp;
+        b.classList.toggle('primary', on); b.setAttribute('aria-pressed', String(on));
+        b.title = on ? 'Bấm lần nữa để trả về bộ cột cá nhân lúc đầu' : 'Chỉ hiện các cột có trong file Chủ trương';
+      });
     };
+    $$('.np-colbar [data-xp]').forEach(btn => btn.onclick = () => {
+      const x = xps.find(y => y.k === btn.dataset.xp);
+      if (!x) return;
+      if (isSet(x.set)) { boxes.forEach((b, i) => { b.checked = own0[i]; }); toast('Đã trả về bộ cột cá nhân'); }
+      else boxes.forEach(b => { b.checked = x.set.has(b.value); });
+      sync();
+    });
     boxes.forEach(b => b.onchange = sync);
     $$('.np-colbar [data-preset]').forEach(btn => btn.onclick = () => {
       const pr = btn.dataset.preset;
@@ -10417,6 +10489,196 @@ th { font-weight: 600; }
     panel.querySelector('[data-flt-clear]').onclick = () => { defs.forEach(d => delete state[d.k]); $$('select[data-flt]', panel).forEach(sel => { sel.value = ''; }); sync(); onChange(); };
   }
 
+  // ===== Độ rộng cột (Đấu thầu · Thanh quyết toán · Bản vẽ): kéo mép phải tiêu đề cột, lưu lại trên máy =====
+  var colWStore = {};
+  const colWSave = () => upSave();
+
+  // ===== Tùy chỉnh riêng của từng tài khoản: cột ẩn / hiện, độ rộng cột, bộ lọc, ô thống kê đang chọn, giao diện tối, thanh menu =====
+  // Lưu trên máy chủ theo tài khoản (đăng nhập máy khác vẫn giữ) + bản sao trên trình duyệt (mở nhanh, mất mạng vẫn dùng được)
+  var UP_KEYS = ['bidHiddenCols', 'setHiddenCols', 'bidFlt', 'setFlt', 'dwgFlt', 'bidStatusFilter', 'setStatusFilter', 'dwgSt', 'setQsTab', 'setQsOpen', 'dark', 'sideOff'];
+  var UP_DEVICE = ['dark', 'sideOff']; // chưa lưu riêng → giữ theo máy đang dùng
+  var upFor = null, upT = null, upLastJson = '';
+  function upId() { const ru = realUser(); return ru ? (S.realUserType === 'contractor' ? 'c:' : 'u:') + ru.id : null; }
+  function upLocalKey(id) { return 'QLCP_UPREF_V1:' + id; }
+  function upSnap() { const o = {}; UP_KEYS.forEach(k => { if (S[k] !== undefined && S[k] !== null) o[k] = S[k]; }); if (Object.keys(colWStore).length) o.colW = colWStore; return o; }
+  function upApply(o) {
+    const dark0 = !!S.dark, side0 = !!S.sideOff;
+    UP_KEYS.forEach(k => { if (o && o[k] !== undefined) S[k] = clone(o[k]); else if (!UP_DEVICE.includes(k)) delete S[k]; });
+    Object.keys(colWStore).forEach(k => delete colWStore[k]);
+    if (o && o.colW && typeof o.colW === 'object') Object.assign(colWStore, clone(o.colW));
+    upLastJson = JSON.stringify(upSnap());
+    if (!!S.dark !== dark0) { try { applyTheme(); } catch (_) { } }
+    if (!!S.sideOff !== side0) { try { applySideState(); } catch (_) { } }
+  }
+  function upReadLocal(id) { try { const o = JSON.parse(localStorage.getItem(upLocalKey(id)) || 'null'); return o && typeof o === 'object' ? o : null; } catch (_) { return null; } }
+  // Gọi đầu mỗi lần vẽ trang: đổi tài khoản → nạp tùy chỉnh của tài khoản đó
+  function upLoad() {
+    const id = upId();
+    if (!id || upFor === id) return;
+    upFor = id;
+    upApply(upReadLocal(id));
+    API.get('/api/prefs').then(j => {
+      if (upFor !== id || !j) return;
+      const loc = upReadLocal(id), lt = (loc && loc.t) || 0, st = (j.prefs && j.prefs.t) || 0;
+      if (j.prefs && st > lt) {
+        try { localStorage.setItem(upLocalKey(id), JSON.stringify(j.prefs)); } catch (_) { }
+        upApply(j.prefs);
+        if (currentUser()) route();
+      } else if (loc && lt > st) upPush();
+    }).catch(() => { });
+  }
+  // Gọi sau mỗi thay đổi: chỉ ghi khi có khác biệt, đẩy lên máy chủ sau 1,5 giây
+  function upSave() {
+    const id = upId();
+    if (!id || upFor !== id) return;
+    const o = upSnap(), js = JSON.stringify(o);
+    if (js === upLastJson) return;
+    upLastJson = js;
+    o.t = Date.now();
+    try { localStorage.setItem(upLocalKey(id), JSON.stringify(o)); } catch (_) { }
+    clearTimeout(upT); upT = setTimeout(upPush, 1500);
+  }
+  function upPush() {
+    const id = upFor; if (!id) return;
+    const o = upReadLocal(id);
+    if (o) API.post('/api/prefs', { prefs: o }).catch(() => { });
+  }
+  function colWApply(host, tbl) {
+    const W = colWStore[tbl] || {};
+    let st = $('style.bid-colw', host);
+    if (!st) { st = document.createElement('style'); st.className = 'bid-colw'; host.prepend(st); }
+    const rules = Object.keys(W).map(k => {
+      const w = Math.round(Number(W[k]) || 0);
+      return w ? `#${host.id} table.bid-tbl [data-ck="${String(k).replace(/[^\w-]/g, '')}"]{width:${w}px!important;min-width:${w}px!important;max-width:${w}px!important;white-space:normal!important;overflow-wrap:anywhere}` : '';
+    }).join('');
+    st.textContent = rules ? `@media (min-width: 761px){${rules}}` : '';
+  }
+  function colWBind(host, tbl) {
+    $$('.bid-rz', host).forEach(h => {
+      const k = h.dataset.rz;
+      h.onclick = (e) => e.stopPropagation();
+      h.ondblclick = (e) => { e.preventDefault(); e.stopPropagation(); if (colWStore[tbl]) delete colWStore[tbl][k]; colWSave(); colWApply(host, tbl); };
+      h.onpointerdown = (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault(); e.stopPropagation();
+        const th = h.closest('th');
+        const x0 = e.clientX, w0 = th.getBoundingClientRect().width;
+        try { h.setPointerCapture(e.pointerId); } catch (_) { }
+        h.classList.add('on'); document.body.classList.add('bid-rzing');
+        const W = colWStore[tbl] || (colWStore[tbl] = {});
+        const move = (ev) => { W[k] = Math.max(48, Math.min(900, w0 + ev.clientX - x0)); colWApply(host, tbl); };
+        const up = () => {
+          h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
+          h.classList.remove('on'); document.body.classList.remove('bid-rzing');
+          colWSave();
+        };
+        h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+      };
+    });
+  }
+  const colRz = (k) => `<span class="bid-rz" data-rz="${k}" title="Kéo để dãn / thu hẹp cột · bấm đúp để trả về mặc định" aria-hidden="true"></span>`;
+
+  // ===== Lọc ngay trên tiêu đề cột (nút phễu ở mỗi cột → chọn giá trị) =====
+  const HF_EMPTY = '__empty__';
+  const hfVal = (d, x) => String(d.get(x) == null ? '' : d.get(x)).trim();
+  const hfMatch = (d, x, v) => d.has ? d.has(x, v) : (v === HF_EMPTY ? !hfVal(d, x) : hfVal(d, x) === v);
+  const hfPass = (x, defs, state, skip) => defs.every(d => d.k === skip || !state[d.k] || hfMatch(d, x, state[d.k]));
+  const HF_IC = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/></svg>';
+  const hfBtn = (d, state) => d ? `<button type="button" class="hf-btn ${state[d.k] ? 'on' : ''}" data-hf="${d.k}" title="Lọc theo ${esc(d.l)}" aria-label="Lọc theo ${esc(d.l)}">${HF_IC}</button>` : '';
+  const hfLabel = (d, v) => { if (v === HF_EMPTY) return '(Trống)'; const o = d.opts && d.opts.find(x => x.v === v); return o ? o.l : v; };
+  let hfPop = null;
+  function hfClose() {
+    if (!hfPop) return;
+    hfPop.remove(); hfPop = null;
+    document.removeEventListener('pointerdown', hfOutside, true);
+    document.removeEventListener('keydown', hfKey, true);
+    window.removeEventListener('resize', hfClose);
+    window.removeEventListener('scroll', hfScroll, true);
+  }
+  function hfOutside(e) { if (hfPop && !hfPop.contains(e.target) && !e.target.closest('.hf-btn, .hf-mbtn')) hfClose(); }
+  function hfKey(e) { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); hfClose(); } }
+  function hfScroll(e) { if (hfPop && !hfPop.contains(e.target)) hfClose(); }
+  function hfPlace(pop, btn) {
+    document.body.appendChild(pop); hfPop = pop;
+    const r = btn.getBoundingClientRect(), pw = Math.min(290, window.innerWidth - 16);
+    pop.style.width = pw + 'px';
+    pop.style.left = Math.min(Math.max(8, r.left), window.innerWidth - pw - 8) + 'px';
+    const ph = pop.offsetHeight;
+    let top = r.bottom + 4;
+    if (top + ph > window.innerHeight - 8) top = Math.max(8, r.top - ph - 4);
+    pop.style.top = top + 'px';
+    setTimeout(() => {
+      document.addEventListener('pointerdown', hfOutside, true);
+      document.addEventListener('keydown', hfKey, true);
+      window.addEventListener('resize', hfClose);
+      window.addEventListener('scroll', hfScroll, true);
+    }, 0);
+  }
+  function hfOpen(btn, d, pool, state, onChange) {
+    const same = hfPop && hfPop.dataset.k === d.k && hfPop.dataset.from === 'col';
+    hfClose(); if (same) return;
+    let opts;
+    if (d.opts) opts = d.opts.map(o => ({ v: o.v, l: o.l, n: pool.filter(x => hfMatch(d, x, o.v)).length }));
+    else {
+      const cnt = new Map(); let empty = 0;
+      pool.forEach(x => { const v = hfVal(d, x); if (!v) { empty++; return; } cnt.set(v, (cnt.get(v) || 0) + 1); });
+      opts = Array.from(cnt.entries()).sort((a, b) => a[0].localeCompare(b[0], 'vi', { numeric: true })).map(([v, n]) => ({ v, l: v, n }));
+      if (empty) opts.push({ v: HF_EMPTY, l: '(Trống)', n: empty });
+    }
+    const cur = state[d.k] || '';
+    if (cur && !opts.some(o => o.v === cur)) opts.unshift({ v: cur, l: hfLabel(d, cur), n: 0 });
+    const pop = document.createElement('div');
+    pop.className = 'hf-pop'; pop.dataset.k = d.k; pop.dataset.from = 'col';
+    pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Lọc theo ' + d.l);
+    pop.innerHTML = `<div class="hf-h"><b>${HF_IC} ${esc(d.l)}</b>${cur ? '<button type="button" class="hf-x">Bỏ lọc</button>' : ''}</div>
+      ${opts.length > 7 ? `<input type="search" class="hf-q" placeholder="Tìm trong ${opts.length} giá trị…" autocomplete="off" aria-label="Tìm giá trị">` : ''}
+      <div class="hf-list" role="listbox">
+        <button type="button" class="hf-o ${!cur ? 'on' : ''}" data-v=""><span>Tất cả</span><em>${pool.length}</em></button>
+        ${opts.map(o => `<button type="button" class="hf-o ${o.v === cur ? 'on' : ''} ${o.v === HF_EMPTY ? 'emp' : ''}" data-v="${esc(o.v)}" data-s="${esc(norm(o.l))}"><span>${esc(o.l)}</span><em>${o.n}</em></button>`).join('')}
+        ${opts.length ? '' : '<div class="hf-none">Chưa có dữ liệu</div>'}
+        <div class="hf-none hf-nomatch" hidden>Không có giá trị khớp</div>
+      </div>`;
+    hfPlace(pop, btn);
+    const pick = (v) => { if (v) state[d.k] = v; else delete state[d.k]; hfClose(); onChange(); };
+    $$('.hf-o', pop).forEach(b => b.onclick = () => pick(b.dataset.v));
+    const x = $('.hf-x', pop); if (x) x.onclick = () => pick('');
+    const q = $('.hf-q', pop);
+    if (q) {
+      q.oninput = () => {
+        const nq = norm(q.value); let n = 0;
+        $$('.hf-o[data-s]', pop).forEach(b => { b.hidden = !!nq && !b.dataset.s.includes(nq); if (!b.hidden) n++; });
+        $('.hf-nomatch', pop).hidden = !!n;
+      };
+      q.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); const f = $$('.hf-o[data-s]', pop).find(b => !b.hidden); if (f) pick(f.dataset.v); } };
+      setTimeout(() => q.focus(), 0);
+    }
+  }
+  // Danh sách cột để lọc (dùng trên điện thoại khi bảng hiện dạng thẻ, không có tiêu đề cột)
+  function hfMenu(btn, defs, poolOf, state, onChange) {
+    const same = hfPop && hfPop.dataset.from === 'menu';
+    hfClose(); if (same) return;
+    const pop = document.createElement('div');
+    pop.className = 'hf-pop'; pop.dataset.from = 'menu';
+    pop.innerHTML = `<div class="hf-h"><b>${HF_IC} Lọc theo cột</b></div><div class="hf-list">${defs.map(d => `<button type="button" class="hf-o ${state[d.k] ? 'on' : ''}" data-k="${d.k}"><span>${esc(d.l)}</span><em>${state[d.k] ? esc(hfLabel(d, state[d.k])) : 'Tất cả'}</em></button>`).join('')}</div>`;
+    hfPlace(pop, btn);
+    $$('.hf-o', pop).forEach(b => b.onclick = () => { const d = defs.find(x => x.k === b.dataset.k); hfClose(); if (d) hfOpen(btn, d, poolOf(d.k), state, onChange); });
+  }
+  // Gắn nút phễu trên tiêu đề + dòng "Đang lọc" (bỏ từng điều kiện / xóa tất cả)
+  function hfBind(host, box, defs, poolOf, state, onChange) {
+    upSave();
+    $$('[data-hf]', host).forEach(b => {
+      const d = defs.find(x => x.k === b.dataset.hf);
+      b.classList.toggle('on', !!state[b.dataset.hf]);
+      b.onclick = (e) => { e.stopPropagation(); e.preventDefault(); if (d) hfOpen(b, d, poolOf(d.k), state, onChange); };
+    });
+    if (!box) return;
+    const act = defs.filter(d => state[d.k]);
+    box.hidden = !act.length;
+    box.innerHTML = act.length ? `<span class="hf-chips-l">${HF_IC} Đang lọc:</span>${act.map(d => `<button type="button" class="hf-chip" data-hfx="${d.k}" title="Bỏ lọc ${esc(d.l)}"><span>${esc(d.l)}:</span> <b>${esc(hfLabel(d, state[d.k]))}</b> <i aria-hidden="true">×</i></button>`).join('')}${act.length > 1 ? '<button type="button" class="hf-clear">Xóa tất cả</button>' : ''}` : '';
+    $$('[data-hfx]', box).forEach(b => b.onclick = () => { delete state[b.dataset.hfx]; onChange(); });
+    const c = $('.hf-clear', box); if (c) c.onclick = () => { defs.forEach(d => delete state[d.k]); onChange(); };
+  }
+
   function renderBidView(v) {
     const aid = activeBoardId();
     const isAll = aid === ALL_BOARDS_ID;
@@ -10431,26 +10693,21 @@ th { font-weight: 600; }
     allList.forEach(p => { const k = bidStatus(p).key; if (k) counts[k]++; });
 
     if (!S.bidFlt || typeof S.bidFlt !== 'object') S.bidFlt = {};
-    const fltDefs = [
-      { k: 'contractor_name', l: 'Nhà thầu', get: p => p.contractor_name },
-      { k: 'project_name', l: 'Dự án/Công trình', get: p => p.project_name },
-      { k: 'method', l: 'Hình thức', get: p => bidFg(p) },
-      { k: 'tmdt_scope', l: 'Phạm vi TMĐT', get: p => p.tmdt_scope || 'none', opts: [{ v: 'in', l: 'Trong TMĐT/Ngân sách' }, { v: 'out', l: 'Ngoài TMĐT/Ngân sách' }, { v: 'none', l: 'Chưa xác định' }] },
-      { k: 'pic', l: 'Người phụ trách', get: p => p.pic },
-      { k: 'handler', l: 'Người xử lý', get: p => bidHandler(p) },
-      // Lọc theo thông tin mục con (MySGR)
-      { k: 'td_status', l: 'Trạng thái (mục con)', get: p => (p.task_detail || {}).status, grp: 'sub' },
-      { k: 'td_cur_step', l: 'Bước hiện tại', get: p => (p.task_detail || {}).cur_step, grp: 'sub' },
-      { k: 'td_dept', l: 'Phòng ban yêu cầu', get: p => (p.task_detail || {}).dept, grp: 'sub' },
-      { k: 'td_requester', l: 'Người yêu cầu', get: p => (p.task_detail || {}).requester, grp: 'sub' },
-      { k: 'td_priority', l: 'Mức độ ưu tiên', get: p => (p.task_detail || {}).priority, grp: 'sub' },
-      { k: 'td_importance', l: 'Mức độ quan trọng', get: p => (p.task_detail || {}).importance, grp: 'sub' },
-      { k: 'td_has', l: 'Có mục con', get: p => (p.task_detail && Object.values(p.task_detail).some(x => String(x || '').trim()) ? 'yes' : 'no'), opts: [{ v: 'yes', l: 'Có thông tin mục con' }, { v: 'no', l: 'Chưa có mục con' }], grp: 'sub' }
-    ];
-    // Lọc theo tuần trình Chủ trương (từ file Chủ trương đã nhập)
+    hfClose();
+    // Lọc trên tiêu đề cột: mỗi cột (trừ STT, cột tiền) có nút phễu
+    const fltDefs = BID_COLS.filter(c => c.k !== 'stt' && !c.sum).map(c => {
+      if (c.k === 'method') return { k: c.k, l: c.l, get: p => bidFg(p) };
+      if (c.k === 'handler') return { k: c.k, l: c.l, get: p => bidHandler(p) };
+      if (c.k === 'tmdt_in' || c.k === 'tmdt_out') { const sc = c.k === 'tmdt_in' ? 'in' : 'out'; return { k: c.k, l: c.l, get: p => p.tmdt_scope === sc ? 'X' : '', opts: [{ v: 'X', l: 'Có đánh dấu (X)' }, { v: HF_EMPTY, l: '(Trống)' }] }; }
+      if (c.td) return { k: c.k, l: c.l, get: p => (p.task_detail || {})[c.td] };
+      return { k: c.k, l: c.l, get: p => p[c.k] };
+    });
+    if (isAll) fltDefs.unshift({ k: '_board', l: 'Ban QLDA', get: p => boardName(p.board_id) });
+    // Lọc theo tuần trình Chủ trương (từ file Chủ trương đã nhập) – ô chọn trên thanh tìm kiếm
     const ctWeeks = Array.from(new Set(allList.flatMap(p => Array.isArray(p.ct_weeks) ? p.ct_weeks : []))).sort((a, b) => ctWeekKey(b) - ctWeekKey(a));
     if (ctWeeks.length) fltDefs.push({ k: 'ct_week', l: 'Tuần trình Chủ trương', get: p => p.ct_week, has: (p, val) => Array.isArray(p.ct_weeks) && p.ct_weeks.includes(val), opts: ctWeeks.map(w => ({ v: w, l: w + (ctWeekRange(w) ? ` (${ctWeekRange(w)})` : '') })) });
-    const flt = npFltHtml('bidFlt', fltDefs, allList, S.bidFlt, S.bidFltOpen);
+    else delete S.bidFlt.ct_week;
+    const fdef = (k) => fltDefs.find(d => d.k === k);
     const dupOf = (() => {
       const groups = new Map();
       const add = (key, p) => { if (!groups.has(key)) groups.set(key, []); groups.get(key).push(p); };
@@ -10475,12 +10732,12 @@ th { font-weight: 600; }
       return out;
     })();
     if (S.bidDup && !dupOf.size) S.bidDup = false;
-    const filtered = () => {
+    const filtered = (skip) => {
       const nq = norm(S.bidQ || '');
       const list = allList.filter(p => {
         if (S.bidDup && !dupOf.has(p.id)) return false;
         if (stFlt && bidStatus(p).key !== stFlt) return false;
-        if (!npFltPass(p, fltDefs, S.bidFlt)) return false;
+        if (!hfPass(p, fltDefs, S.bidFlt, skip)) return false;
         return !nq || norm([p.mysgr_no, p.project_name, p.content, bidFg(p), p.contractor_name, p.head_board, p.pic, bidHandler(p), p.note, isAll ? boardName(p.board_id) : '', ...Object.values(p.task_detail || {})].join(' ')).includes(nq);
       });
       // Đang xem dữ liệu trùng: xếp các bản trùng nằm liền nhau
@@ -10490,8 +10747,9 @@ th { font-weight: 600; }
 
     // Tiêu đề 2 tầng: cột thuộc nhóm (Giá trị, Tổng mức) gộp dưới một ô tầng trên
     const hasSub = visCols.some(c => c.grp);
-    const hx = (c) => `<button type="button" class="bid-hx" data-hide="${c.k}" title="Ẩn cột ${esc(c.l)}" aria-label="Ẩn cột ${esc(c.l)}">×</button>`;
-    let r1 = isAll ? `<th ${hasSub ? 'rowspan="2"' : ''}>Ban QLDA</th>` : '';
+    const rz = colRz;
+    const hx = (c) => `${hfBtn(fdef(c.k), S.bidFlt)}<button type="button" class="bid-hx" data-hide="${c.k}" title="Ẩn cột ${esc(c.l)}" aria-label="Ẩn cột ${esc(c.l)}">×</button>${rz(c.k)}`;
+    let r1 = isAll ? `<th ${hasSub ? 'rowspan="2"' : ''} data-ck="_board" class="hh">Ban QLDA${hfBtn(fdef('_board'), S.bidFlt)}${rz('_board')}</th>` : '';
     let r2 = '';
     for (let i = 0; i < visCols.length; i++) {
       const c = visCols[i];
@@ -10499,10 +10757,10 @@ th { font-weight: 600; }
         let span = 1;
         while (i + span < visCols.length && visCols[i + span].grp === c.grp) span++;
         r1 += `<th colspan="${span}" class="grp ${c.tm ? 'tm' : ''}">${esc(c.grp)}</th>`;
-        for (let j = i; j < i + span; j++) r2 += `<th class="hh ${visCols[j].tm ? 'tm' : ''}">${esc(visCols[j].l)}${hx(visCols[j])}</th>`;
+        for (let j = i; j < i + span; j++) r2 += `<th data-ck="${visCols[j].k}" class="hh ${visCols[j].tm ? 'tm' : ''}">${esc(visCols[j].l)}${hx(visCols[j])}</th>`;
         i += span - 1;
       } else {
-        r1 += `<th ${hasSub ? 'rowspan="2"' : ''} class="hh ${c.w ? 'w' : ''} ${c.k === 'stt' ? 'c' : ''}">${esc(c.l)}${c.k === 'stt' ? '' : hx(c)}</th>`;
+        r1 += `<th ${hasSub ? 'rowspan="2"' : ''} data-ck="${c.k}" class="hh ${c.w ? 'w' : ''} ${c.k === 'stt' ? 'c' : ''}">${esc(c.l)}${c.k === 'stt' ? rz(c.k) : hx(c)}</th>`;
       }
     }
 
@@ -10557,9 +10815,7 @@ th { font-weight: 600; }
         </div>
         <div class="ho-legend bid-legend" aria-label="Chú thích màu Số Mysgr">
           <span class="np-lg">Màu Số Mysgr:</span>
-          <span class="bid-no st-waiting">Chờ tiếp nhận</span>
-          <span class="bid-no st-approved">Đã duyệt</span>
-          <span class="bid-no st-overdue">Vượt Deadline</span>
+          ${BID_ST.filter(st => st.k).map(st => `<button type="button" class="bid-no bid-lgb st-${st.k} ${stFlt === st.k ? 'on' : ''}" data-lgst="${st.k}" aria-pressed="${stFlt === st.k}" title="${stFlt === st.k ? 'Bấm để xem lại toàn bộ' : 'Bấm để chỉ xem gói thầu ' + esc(st.l)}">${esc(st.l)} <b>${counts[st.k]}</b>${stFlt === st.k ? ' <span aria-hidden="true">×</span>' : ''}</button>`).join('')}
           ${dupOf.size ? `<button type="button" class="bid-dupbtn ${S.bidDup ? 'on' : ''}" id="bidDupBtn" aria-pressed="${!!S.bidDup}" title="Gói thầu trùng Số Mysgr, hoặc trùng Dự án + Nội dung + Nhà thầu · bấm để ${S.bidDup ? 'xem lại toàn bộ' : 'chỉ xem các gói trùng'}">⚠ Dữ liệu trùng <b>${dupOf.size}</b>${S.bidDup ? ' <span aria-hidden="true">×</span>' : ''}</button>` : '<span class="bid-dupok" title="Không có gói thầu trùng Số Mysgr hay trùng nội dung">✓ Không có dữ liệu trùng</span>'}
         </div>
         ${S.bidDup ? `<div class="info-box bid-dupinfo">Đang xem <b>${dupOf.size} gói thầu trùng</b> – các bản trùng xếp liền nhau. Bấm vào dòng để xem / sửa / xóa bản thừa. <button type="button" class="btn xs" id="bidDupOff">Xem toàn bộ</button></div>` : ''}
@@ -10567,10 +10823,10 @@ th { font-weight: 600; }
         <div class="ho-card" id="bidCard">
           <div class="bid-bar">
             <input type="search" id="bidQ" class="col-flt-in ms-q" value="${esc(S.bidQ || '')}" placeholder="Tìm số Mysgr, gói thầu, nhà thầu…" autocomplete="off" aria-label="Tìm gói thầu">
-            ${flt.btn}
+            ${ctWeeks.length ? `<select id="bidCtW" class="hf-sel ${S.bidFlt.ct_week ? 'has-val' : ''}" aria-label="Tuần trình Chủ trương" title="Lọc theo tuần trình Chủ trương"><option value="">Tuần trình CT: Tất cả</option>${fdef('ct_week').opts.map(o => `<option value="${esc(o.v)}" ${S.bidFlt.ct_week === o.v ? 'selected' : ''}>Tuần ${esc(o.l)}</option>`).join('')}</select>` : ''}
             <button type="button" class="btn sm np-cols" id="bidCols" aria-label="Ẩn / hiện cột"><span class="np-lg">Ẩn / hiện cột </span><span class="np-sm">Cột </span>${visCols.length}/${BID_COLS.length}</button>
           </div>
-          ${flt.panel}
+          <div class="hf-chips" id="bidHfChips" hidden></div>
           <div class="ho-tbl-wrap bid-wrap" id="bidHost"></div>
         </div>
       </section>`;
@@ -10586,10 +10842,10 @@ th { font-weight: 600; }
       const span = visCols.length + (isAll ? 1 : 0);
       const rows = list.map((p, idx) => `
         <tr data-id="${p.id}" class="np-row" title="Bấm để xem chi tiết${writable ? ', chỉnh sửa hoặc xóa' : ''}">
-          ${isAll ? `<td class="nowrap">${esc(boardName(p.board_id))}</td>` : ''}
-          ${visCols.map(c => cell(p, idx, c)).join('')}
+          ${isAll ? `<td class="nowrap" data-ck="_board">${esc(boardName(p.board_id))}</td>` : ''}
+          ${visCols.map(c => cell(p, idx, c).replace(/^<td/, `<td data-ck="${c.k}"`)).join('')}
         </tr>`).join('');
-      const foot = (isAll ? '<td></td>' : '') + visCols.map((c, i) => i === 0 ? '<td class="c">Tổng</td>' : (c.sum ? `<td class="num">${fmtMoney(tot[c.k] || 0)}</td>` : '<td></td>')).join('');
+      const foot = (isAll ? '<td data-ck="_board"></td>' : '') + visCols.map((c, i) => (i === 0 ? '<td class="c">Tổng</td>' : (c.sum ? `<td class="num">${fmtMoney(tot[c.k] || 0)}</td>` : '<td></td>')).replace(/^<td/, `<td data-ck="${c.k}"`)).join('');
       host.innerHTML = `
         <table class="bid-tbl">
           <thead><tr class="r1">${r1}</tr>${hasSub ? `<tr class="r2">${r2}</tr>` : ''}</thead>
@@ -10599,6 +10855,10 @@ th { font-weight: 600; }
           <tfoot><tr>${foot}</tr></tfoot>
         </table>`;
 
+      colWApply(host, 'bid');
+      colWBind(host, 'bid');
+      hfBind(host, $('#bidHfChips', v), fltDefs, (k) => filtered(k), S.bidFlt, drawTable);
+      const cw = $('#bidCtW', v); if (cw) { cw.value = S.bidFlt.ct_week || ''; cw.classList.toggle('has-val', !!cw.value); }
       $$('.bid-hx', host).forEach(x => x.onclick = (e) => {
         e.stopPropagation();
         S.bidHiddenCols = Array.from(new Set([...S.bidHiddenCols, x.dataset.hide]));
@@ -10615,18 +10875,21 @@ th { font-weight: 600; }
     }
     drawTable();
 
-    npFltBind(v, 'bidFlt', fltDefs, S.bidFlt, drawTable, (o) => { S.bidFltOpen = o; });
+    if ($('#bidCtW', v)) $('#bidCtW', v).onchange = (e) => { if (e.target.value) S.bidFlt.ct_week = e.target.value; else delete S.bidFlt.ct_week; drawTable(); };
     const q = $('#bidQ', v);
     let qT = null;
     q.addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(() => { S.bidQ = q.value; drawTable(); }, 120); });
     if ($('#bidDupBtn', v)) $('#bidDupBtn', v).onclick = () => { S.bidDup = !S.bidDup; rerender(); };
+    // Bấm nhãn màu Số Mysgr → chỉ xem các gói thầu cùng trạng thái (bấm lại để bỏ lọc)
+    $$('[data-lgst]', v).forEach(b => b.onclick = () => { S.bidStatusFilter = S.bidStatusFilter === b.dataset.lgst ? '' : b.dataset.lgst; rerender(); });
     if ($('#bidDupOff', v)) $('#bidDupOff', v).onclick = () => { S.bidDup = false; rerender(); };
     $$('[data-bst]', v).forEach(el => {
       const go = () => { S.bidStatusFilter = el.dataset.bst; rerender(); };
       el.onclick = go;
       el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
     });
-    $('#bidCols', v).onclick = () => npColModal('Ẩn / hiện cột bảng Đấu thầu', BID_COLS, BID_COL_GROUPS, S.bidHiddenCols, (h) => { S.bidHiddenCols = h; rerender(); });
+    $('#bidCols', v).onclick = () => npColModal('Ẩn / hiện cột bảng Đấu thầu', BID_COLS, BID_COL_GROUPS, S.bidHiddenCols, (h) => { S.bidHiddenCols = h; rerender(); },
+      { presets: [{ k: 'ct', l: '📄 Theo file Chủ trương', cols: CT_COLS.map(c => c.k) }] });
     if ($('#bidNewBtn', v)) $('#bidNewBtn', v).onclick = () => openBidEditModal({ board_id: Number(aid), task_detail: {} }, rerender);
 
     $('#bidExp', v).onclick = () => openBidExport(allList, filtered(), isAll ? 0 : Number(aid), isAll);
@@ -12933,20 +13196,28 @@ th { font-weight: 600; }
     const stK = ST.some(s => s.k === S.dwgSt) ? S.dwgSt : '';
     const nPh = allList.reduce((a, d) => a + (d.ph || []).length, 0);
     if (!S.dwgFlt || typeof S.dwgFlt !== 'object') S.dwgFlt = {};
-    const fltDefs = [
-      { k: 'ma_hm', l: 'Hạng mục (Mã HM)', get: d => d.ma_hm },
-      { k: 'bm', l: 'Bộ môn', get: d => d.bm },
-      { k: 'gd', l: 'Giai đoạn', get: d => d.gd },
-      { k: 'ban', l: 'Bản', get: d => d.ban },
+    hfClose();
+    const DCOLS = [
+      { k: 'stt', l: 'STT', c: 1 },
+      ...(isAll ? [{ k: '_board', l: 'Ban QLDA', get: d => boardName(d.board_id) }] : []),
+      { k: 'ngay', l: 'Ngày nhận', get: d => dwgDate(d.ngay) },
+      { k: 'ma', l: 'Mã hồ sơ', get: d => d.ma },
+      { k: 'ten', l: 'Tên hồ sơ', w: 1, get: d => d.ten },
       { k: 'don_vi', l: 'Đơn vị lập', get: d => d.don_vi },
-      { k: 'nguoi_giao', l: 'Người giao', get: d => d.nguoi_giao },
-      { k: 'st', l: 'Trạng thái', get: d => dwgStatus(d) }
+      { k: 'bm', l: 'Bộ môn', get: d => d.bm },
+      { k: 'ban', l: 'Bản', c: 1, get: d => d.ban },
+      { k: 'st', l: 'Trạng thái', get: d => dwgStatus(d) },
+      { k: 'ph', l: 'Phát hành', get: d => (d.ph || []).length ? 'yes' : 'no', opts: [{ v: 'yes', l: 'Đã có lượt phát hành' }, { v: 'no', l: 'Chưa phát hành' }] },
+      { k: 'lk', l: 'Link', c: 1, get: d => d.link_ph ? 'yes' : 'no', opts: [{ v: 'yes', l: 'Có link thư mục' }, { v: 'no', l: 'Chưa có link' }] }
     ];
-    const flt = npFltHtml('dwgFlt', fltDefs, allList, S.dwgFlt, S.dwgFltOpen);
-    const filtered = () => {
+    const fltDefs = DCOLS.filter(c => c.get).map(c => ({ k: c.k, l: c.l, get: c.get, opts: c.opts }));
+    // Không có cột riêng → chỉ lọc qua nút "Lọc" (điện thoại)
+    fltDefs.push({ k: 'ma_hm', l: 'Hạng mục (Mã HM)', get: d => d.ma_hm, x: 1 }, { k: 'gd', l: 'Giai đoạn', get: d => d.gd, x: 1 }, { k: 'nguoi_giao', l: 'Người giao', get: d => d.nguoi_giao, x: 1 });
+    const fdef = (k) => fltDefs.find(d => d.k === k);
+    const filtered = (skip) => {
       const nq = norm(S.dwgQ || '');
       const sf = ST.find(s => s.k === stK).f;
-      return allList.filter(d => sf(d) && npFltPass(d, fltDefs, S.dwgFlt) &&
+      return allList.filter(d => sf(d) && hfPass(d, fltDefs, S.dwgFlt, skip) &&
         (!nq || norm([d.ma, d.ten, d.don_vi, d.nguoi_giao, d.bm, d.ghi_chu, d.goc, dwgStatus(d), (d.ph || []).map(p => dwgPhTo(p) + ' ' + p.kinh_goi).join(' '), isAll ? boardName(d.board_id) : ''].join(' ')).includes(nq)));
     };
     const imp = !isAll ? (boardById(Number(aid)) || {}).dwg_imp : null;
@@ -12986,9 +13257,9 @@ th { font-weight: 600; }
         <div class="ho-card">
           <div class="bid-bar">
             <input type="search" id="dwgQ" class="col-flt-in ms-q" value="${esc(S.dwgQ || '')}" placeholder="Tìm mã, tên hồ sơ, đơn vị, người nhận…" autocomplete="off" aria-label="Tìm bản vẽ">
-            ${flt.btn}
+            <button type="button" class="btn sm hf-mbtn" id="dwgHfM" aria-label="Lọc theo cột">${HF_IC} Lọc</button>
           </div>
-          ${flt.panel}
+          <div class="hf-chips" id="dwgHfChips" hidden></div>
           <div class="ho-tbl-wrap bid-wrap" id="dwgHost"></div>
         </div>
       </section>`;
@@ -13003,25 +13274,28 @@ th { font-weight: 600; }
         const lp = dwgLastPh(d);
         const fr = isFresh(d);
         return `<tr data-id="${d.id}" class="np-row ${fr ? 'dwg-fresh' : ''}" title="Bấm để xem chi tiết & lịch sử phát hành">
-          <td class="c">${esc(d.stt || String(i + 1))}</td>
-          ${isAll ? `<td class="nowrap" data-l="Ban">${esc(boardName(d.board_id))}</td>` : ''}
-          <td class="nowrap dwg-c-ngay" data-l="Ngày nhận">${esc(dwgDate(d.ngay) || '—')}</td>
-          <td class="nowrap dwg-c-ma"><span class="bid-no">${esc(d.ma)}</span>${fr ? `<span class="dwg-newmk">${d.chg_kind === 'new' ? 'Mới' : 'Cập nhật'}</span>` : ''}</td>
-          <td class="w dwg-c-ten" title="${esc(d.ten || '')}"><div class="np-clamp"><b>${esc(d.ten || '—')}</b></div>${d.ghi_chu ? `<small class="dwg-note">${esc(d.ghi_chu)}</small>` : ''}</td>
-          <td data-l="Đơn vị lập">${esc(d.don_vi || '—')}</td>
-          <td class="nowrap" data-l="Bộ môn" title="${esc(dwgBmL(d.bm))}">${esc(d.bm || '—')}</td>
-          <td class="c" data-l="Bản">${esc(d.ban || '—')}</td>
-          <td class="nowrap" data-l="Trạng thái"><span class="pill ${dwgPill(st)}">${esc(st)}</span></td>
-          <td data-l="Phát hành">${lp ? `<b class="dwg-phn">${(d.ph || []).length} lần</b> · ${esc(dwgDate(lp.ngay))}${dwgPhTo(lp) ? `<small class="dwg-to">→ ${esc(dwgPhTo(lp))}</small>` : ''}` : '<span class="muted">Chưa</span>'}</td>
-          <td class="nowrap c dwg-c-lk">${d.link_ph ? `<a href="${esc(d.link_ph)}" target="_blank" rel="noopener noreferrer" class="dwg-lk" title="Mở thư mục phát hành">🔗 Mở</a>` : ''}</td>
+          <td data-ck="stt" class="c">${esc(d.stt || String(i + 1))}</td>
+          ${isAll ? `<td data-ck="_board" class="nowrap" data-l="Ban">${esc(boardName(d.board_id))}</td>` : ''}
+          <td data-ck="ngay" class="nowrap dwg-c-ngay" data-l="Ngày nhận">${esc(dwgDate(d.ngay) || '—')}</td>
+          <td data-ck="ma" class="nowrap dwg-c-ma"><span class="bid-no">${esc(d.ma)}</span>${fr ? `<span class="dwg-newmk">${d.chg_kind === 'new' ? 'Mới' : 'Cập nhật'}</span>` : ''}</td>
+          <td data-ck="ten" class="w dwg-c-ten" title="${esc(d.ten || '')}"><div class="np-clamp"><b>${esc(d.ten || '—')}</b></div>${d.ghi_chu ? `<small class="dwg-note">${esc(d.ghi_chu)}</small>` : ''}</td>
+          <td data-ck="don_vi" data-l="Đơn vị lập">${esc(d.don_vi || '—')}</td>
+          <td data-ck="bm" class="nowrap" data-l="Bộ môn" title="${esc(dwgBmL(d.bm))}">${esc(d.bm || '—')}</td>
+          <td data-ck="ban" class="c" data-l="Bản">${esc(d.ban || '—')}</td>
+          <td data-ck="st" class="nowrap" data-l="Trạng thái"><span class="pill ${dwgPill(st)}">${esc(st)}</span></td>
+          <td data-ck="ph" data-l="Phát hành">${lp ? `<b class="dwg-phn">${(d.ph || []).length} lần</b> · ${esc(dwgDate(lp.ngay))}${dwgPhTo(lp) ? `<small class="dwg-to">→ ${esc(dwgPhTo(lp))}</small>` : ''}` : '<span class="muted">Chưa</span>'}</td>
+          <td data-ck="lk" class="nowrap c dwg-c-lk">${d.link_ph ? `<a href="${esc(d.link_ph)}" target="_blank" rel="noopener noreferrer" class="dwg-lk" title="Mở thư mục phát hành">🔗 Mở</a>` : ''}</td>
         </tr>`;
       }).join('');
       const span = 10 + (isAll ? 1 : 0);
       host.innerHTML = `
         <table class="bid-tbl dwg-tbl">
-          <thead><tr class="r1"><th class="c">STT</th>${isAll ? '<th>Ban QLDA</th>' : ''}<th>Ngày nhận</th><th>Mã hồ sơ</th><th class="w">Tên hồ sơ</th><th>Đơn vị lập</th><th>Bộ môn</th><th class="c">Bản</th><th>Trạng thái</th><th>Phát hành</th><th class="c">Link</th></tr></thead>
+          <thead><tr class="r1">${DCOLS.map(c => `<th data-ck="${c.k}" class="hh ${c.c ? 'c' : ''} ${c.w ? 'w' : ''}">${esc(c.l)}${hfBtn(fdef(c.k), S.dwgFlt)}${colRz(c.k)}</th>`).join('')}</tr></thead>
           <tbody>${rows || `<tr><td colspan="${span}" class="c muted" style="padding:22px">${allList.length ? 'Không có hồ sơ khớp bộ lọc' : (canImp ? 'Chưa có dữ liệu – bấm “⬆ Nhập dữ liệu” và chọn file Excel Tra cứu hồ sơ' : 'Chưa có dữ liệu – Bộ phận Hành chính sẽ nhập từ file Excel')}</td></tr>`}</tbody>
         </table>`;
+      colWApply(host, 'dwg');
+      colWBind(host, 'dwg');
+      hfBind(host, $('#dwgHfChips', v), fltDefs, (k) => filtered(k), S.dwgFlt, drawTable);
       $$('tr.np-row', host).forEach(tr => {
         tr.onclick = (e) => {
           if (e.target.closest('a, button, input, select')) return;
@@ -13031,7 +13305,7 @@ th { font-weight: 600; }
       });
     }
     drawTable();
-    npFltBind(v, 'dwgFlt', fltDefs, S.dwgFlt, drawTable, (o) => { S.dwgFltOpen = o; });
+    $('#dwgHfM', v).onclick = (e) => hfMenu(e.currentTarget, fltDefs, (k) => filtered(k), S.dwgFlt, drawTable);
     const q = $('#dwgQ', v);
     let qT = null;
     q.addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(() => { S.dwgQ = q.value; drawTable(); }, 120); });
@@ -13096,25 +13370,27 @@ th { font-weight: 600; }
     const qsSteps = QS_STAGES.map(st => ({ st, n: qsRecs.filter(r => r.stage === st).length })).filter(x => x.n);
 
     if (!S.setFlt || typeof S.setFlt !== 'object') S.setFlt = {};
-    const fltDefs = [
-      { k: 'contractor_name', l: 'Nhà thầu', get: s => s.contractor_name },
-      { k: 'project_name', l: 'Dự án/Công trình', get: s => s.project_name },
-      { k: 'contract_no', l: 'Số hợp đồng', get: s => s.contract_no },
-      { k: 'pic', l: 'Người phụ trách', get: s => s.pic },
-      { k: 'remain', l: 'Còn phải thanh toán', get: s => Number(s.paid_remain || 0) > 0 ? 'yes' : 'no', opts: [{ v: 'yes', l: 'Còn giá trị phải thanh toán' }, { v: 'no', l: 'Đã thanh toán hết' }] }
-    ];
-    const flt = npFltHtml('setFlt', fltDefs, allList, S.setFlt, S.setFltOpen);
-    const filtered = () => {
+    hfClose();
+    const setRec = (s) => s.record_id ? DB.records.find(x => Number(x.id) === Number(s.record_id)) : null;
+    const fltDefs = SET_COLS.filter(c => c.k !== 'stt' && (!c.sum || c.k === 'paid_remain')).map(c => {
+      if (c.k === 'status') return { k: c.k, l: c.l, get: s => setStatus(s), opts: SET_STATUS.map(x => ({ v: x, l: x })) };
+      if (c.k === 'rec') return { k: c.k, l: c.l, get: s => { const r = setRec(s); return r ? (r.doc_no || '#' + r.id) : ''; } };
+      if (c.k === 'paid_remain') return { k: c.k, l: c.l, get: s => Number(s.paid_remain || 0) > 0 ? 'yes' : 'no', opts: [{ v: 'yes', l: 'Còn giá trị phải thanh toán' }, { v: 'no', l: 'Đã thanh toán hết' }] };
+      return { k: c.k, l: c.l, get: s => s[c.k] };
+    });
+    if (isAll) fltDefs.unshift({ k: '_board', l: 'Ban QLDA', get: s => boardName(s.board_id) });
+    const fdef = (k) => fltDefs.find(d => d.k === k);
+    const filtered = (skip) => {
       const nq = norm(S.setQ || '');
       return allList.filter(s => {
         if (stFlt && setStatus(s) !== stFlt) return false;
-        if (!npFltPass(s, fltDefs, S.setFlt)) return false;
+        if (!hfPass(s, fltDefs, S.setFlt, skip)) return false;
         const r = s.record_id ? DB.records.find(x => Number(x.id) === Number(s.record_id)) : null;
         return !nq || norm([s.contract_no, s.project_name, s.content, s.contractor_name, setStatus(s), s.pic, s.note, r ? r.doc_no : '', isAll ? boardName(s.board_id) : ''].join(' ')).includes(nq);
       });
     };
     const hx = (c) => `<button type="button" class="bid-hx" data-hide="${c.k}" title="Ẩn cột ${esc(c.l)}" aria-label="Ẩn cột ${esc(c.l)}">×</button>`;
-    const thead = (isAll ? '<th>Ban QLDA</th>' : '') + visCols.map(c => `<th class="hh ${c.w ? 'w' : ''} ${c.k === 'stt' ? 'c' : ''} ${c.sum ? 'th-num' : ''}">${esc(c.l)}${c.k === 'stt' ? '' : hx(c)}</th>`).join('');
+    const thead = (isAll ? `<th class="hh" data-ck="_board">Ban QLDA${hfBtn(fdef('_board'), S.setFlt)}${colRz('_board')}</th>` : '') + visCols.map(c => `<th data-ck="${c.k}" class="hh ${c.w ? 'w' : ''} ${c.k === 'stt' ? 'c' : ''} ${c.sum ? 'th-num' : ''}">${esc(c.l)}${c.k === 'stt' ? '' : hfBtn(fdef(c.k), S.setFlt) + hx(c)}${colRz(c.k)}</th>`).join('');
     const cell = (s, idx, c) => {
       if (c.k === 'stt') return `<td class="c">${idx + 1}</td>`;
       if (c.k === 'contract_no') return `<td class="nowrap"><span class="bid-no">${esc(s.contract_no || '—')}</span></td>`;
@@ -13223,10 +13499,9 @@ th { font-weight: 600; }
         <div class="ho-card">
           <div class="bid-bar">
             <input type="search" id="setQ" class="col-flt-in ms-q" value="${esc(S.setQ || '')}" placeholder="Tìm số HĐ, nội dung, nhà thầu…" autocomplete="off" aria-label="Tìm hồ sơ Thanh quyết toán">
-            ${flt.btn}
             <button type="button" class="btn sm np-cols" id="setCols" aria-label="Ẩn / hiện cột"><span class="np-lg">Ẩn / hiện cột </span><span class="np-sm">Cột </span>${visCols.length}/${SET_COLS.length}</button>
           </div>
-          ${flt.panel}
+          <div class="hf-chips" id="setHfChips" hidden></div>
           <div class="ho-tbl-wrap bid-wrap" id="setHost"></div>
         </div>
       </section>`;
@@ -13260,10 +13535,10 @@ th { font-weight: 600; }
       const span = visCols.length + (isAll ? 1 : 0);
       const rows = list.map((s, idx) => `
         <tr data-id="${s.id}" class="np-row" title="Bấm để xem chi tiết${writable ? ', chỉnh sửa hoặc xóa' : ''}">
-          ${isAll ? `<td class="nowrap">${esc(boardName(s.board_id))}</td>` : ''}
-          ${visCols.map(c => cell(s, idx, c)).join('')}
+          ${isAll ? `<td class="nowrap" data-ck="_board">${esc(boardName(s.board_id))}</td>` : ''}
+          ${visCols.map(c => cell(s, idx, c).replace(/^<td/, `<td data-ck="${c.k}"`)).join('')}
         </tr>`).join('');
-      const foot = (isAll ? '<td></td>' : '') + visCols.map((c, i) => i === 0 ? '<td class="c">Tổng</td>' : (c.sum ? `<td class="num">${fmtMoney(tot[c.k] || 0)}</td>` : '<td></td>')).join('');
+      const foot = (isAll ? '<td data-ck="_board"></td>' : '') + visCols.map((c, i) => (i === 0 ? '<td class="c">Tổng</td>' : (c.sum ? `<td class="num">${fmtMoney(tot[c.k] || 0)}</td>` : '<td></td>')).replace(/^<td/, `<td data-ck="${c.k}"`)).join('');
       host.innerHTML = `
         <table class="bid-tbl">
           <thead><tr class="r1">${thead}</tr></thead>
@@ -13273,6 +13548,9 @@ th { font-weight: 600; }
           <tfoot><tr>${foot}</tr></tfoot>
         </table>`;
 
+      colWApply(host, 'set');
+      colWBind(host, 'set');
+      hfBind(host, $('#setHfChips', v), fltDefs, (k) => filtered(k), S.setFlt, drawTable);
       $$('.bid-hx', host).forEach(x => x.onclick = (e) => {
         e.stopPropagation();
         S.setHiddenCols = Array.from(new Set([...S.setHiddenCols, x.dataset.hide]));
@@ -13290,7 +13568,6 @@ th { font-weight: 600; }
     }
     drawTable();
 
-    npFltBind(v, 'setFlt', fltDefs, S.setFlt, drawTable, (o) => { S.setFltOpen = o; });
     const q = $('#setQ', v);
     let qT = null;
     q.addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(() => { S.setQ = q.value; drawTable(); }, 120); });
@@ -13487,6 +13764,7 @@ th { font-weight: 600; }
   function route() {
     const v = $('#view');
     if (!v || !currentUser()) return;
+    upLoad();
     renderNav();
     renderTopNotif();
     v.classList.remove('anim');
@@ -13512,6 +13790,7 @@ th { font-weight: 600; }
     else renderHandoverView(v);
     if (r !== '#/chat') document.body.classList.remove('chat-thread');
     renderChatMini();
+    upSave();
   }
 
   function showLogin() {
