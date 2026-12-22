@@ -12141,8 +12141,8 @@ th { font-weight: 600; }
       tong_thau: String(v.gencon_name || (gc && gc.company) || ((rec && rec.project && gcOfProject(bid, rec.project)) || {}).company || ttGcList(bid)[0] || '').trim(),
       nha_thau: String(v.contractor_name || (rec && rec.contractor) || '').trim(),
       gthd_pl: money(num(v.contract_val) || L.arcVal),
-      gtthlk: money(num(v.perf_cum) || (prev + curr)),
-      gtthkn: money(num(v.perf_curr) || curr),
+      gtthlk: money(num(v.perf_cum)),
+      gtthkn: money(num(v.perf_curr)),
       gt_tt: money(curr),
       gt_phat: fmtMoney(num(v.penalty)),
       de_xuat: String(v.proposal || '').trim() || 'Không',
@@ -12392,19 +12392,9 @@ th { font-weight: 600; }
       return fd;
     };
     const syncTt = (ev) => {
-      // Lũy kế / Thực hiện đợt này: tự điền thẳng vào ô (cập nhật theo số thanh toán), trừ khi người dùng đã tự sửa
-      if (!ro) {
-        const a0 = ttAutoData(s, Object.assign({}, curVals(), { perf_cum: 0, perf_curr: 0 })).v;
-        [['perf_cum', 'gtthlk'], ['perf_curr', 'gtthkn']].forEach(([k, t]) => {
-          const el = f[k];
-          if (!el || (ev && ev.target === el)) return;
-          const now = String(el.value || '').trim(), auto = a0[t] || '';
-          const wasAuto = !now || el.dataset.auto === now || (el.dataset.auto == null && parseNum(now) === parseNum(auto));
-          if (wasAuto) { el.value = auto; el.dataset.auto = auto; }
-        });
-      }
       const a = ttAutoData(s, curVals()).v;
-      [['perf_cum', 'gtthlk'], ['perf_curr', 'gtthkn'], ['penalty', 'gt_phat']].forEach(([k, t]) => { if (f[k]) f[k].placeholder = a[t] ? 'Tự lấy: ' + a[t] : '0'; });
+      // Lũy kế / Thực hiện đợt này / Phạt: nhập tay, không tự điền
+      ['perf_cum', 'perf_curr', 'penalty'].forEach(k => { if (f[k]) f[k].placeholder = 'Nhập tay'; });
       if (f.package_name) f.package_name.placeholder = a.muc_dich ? 'Tự lấy: ' + a.muc_dich : 'Tên gói thầu';
       if (f.gencon_name && f.gencon_name.options[0]) f.gencon_name.options[0].textContent = !f.gencon_name.value && a.tong_thau ? `Tự lấy: ${a.tong_thau}` : '— Tự lấy theo Dự án —';
     };
