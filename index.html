@@ -12400,6 +12400,28 @@ th { font-weight: 600; }
       }
     });
   }
+  // Mục Chủ đầu tư: khóa riêng, mặc định chỉ nội bộ xem (cùng người được khóa / mở như Tổng thầu)
+  const invOpenOf = (bid) => { const b = boardById(bid); return (b && b.inv_public && b.inv_public.on) ? b.inv_public : null; };
+  function toggleInvLock(bid, after) {
+    const b = boardById(bid);
+    if (!b || !canLockGc()) return;
+    const open = !invOpenOf(bid);
+    UI.openConfirm({
+      title: open ? 'Mở khóa mục Chủ đầu tư cho Nhà thầu?' : 'Khóa mục Chủ đầu tư?',
+      message: open
+        ? `Nhà thầu của <b>${esc(b.name)}</b> sẽ xem được danh bạ Chủ đầu tư (chỉ xem, không sửa).`
+        : `Ẩn mục Chủ đầu tư của <b>${esc(b.name)}</b> với Nhà thầu – chỉ nội bộ Ban xem được.`,
+      okText: open ? '🔓 Mở khóa' : '🔒 Khóa',
+      okClass: open ? 'primary' : 'warn',
+      onConfirm: () => {
+        b.inv_public = { on: open, by: actorDisplayName(), at: nowStr() };
+        addAudit('Chủ đầu tư', open ? 'Mở khóa cho Nhà thầu xem' : 'Khóa (chỉ nội bộ xem)', b.name, null, Number(b.id));
+        saveDB();
+        toast(open ? 'Đã mở khóa: Nhà thầu xem được mục Chủ đầu tư' : 'Đã khóa: chỉ nội bộ xem mục Chủ đầu tư');
+        if (after) after();
+      }
+    });
+  }
   function visibleGencons() {
     const aid = activeBoardId();
     return (DB.gencons || []).filter(g => aid === ALL_BOARDS_ID || Number(g.board_id) === Number(aid));
@@ -19421,7 +19443,8 @@ th { font-weight: 600; }
     const ctrSeesGc = isCtr && !!gcOpenOf(u.board_id);
     const gcList = isCtr ? (ctrSeesGc ? (DB.gencons || []).filter(g => Number(g.board_id) === Number(u.board_id)) : []) : visibleGencons();
     const gcEditable = !isCtr && canEditGc();
-    const invList = isCtr ? (ctrSeesGc ? (DB.investors || []).filter(g => Number(g.board_id) === Number(u.board_id)) : []) : (DB.investors || []).filter(g => aid === ALL_BOARDS_ID || Number(g.board_id) === Number(aid));
+    const ctrSeesInv = isCtr && !!invOpenOf(u.board_id);
+    const invList = isCtr ? (ctrSeesInv ? (DB.investors || []).filter(g => Number(g.board_id) === Number(u.board_id)) : []) : (DB.investors || []).filter(g => aid === ALL_BOARDS_ID || Number(g.board_id) === Number(aid));
     // Thẻ công ty: mặc định chỉ hiện dòng tổng, bấm vào mới mở chi tiết (đang tìm kiếm thì tự mở thẻ khớp)
     if (!(S.ctOpen instanceof Set)) S.ctOpen = new Set();
     const ctOpen = (k) => !!q.trim() || S.ctOpen.has(k);
@@ -19461,8 +19484,8 @@ th { font-weight: 600; }
         ${isCtr && !ctrSeesGc ? '' : `<div class="ho-stat" style="--st-c:#7c3aed" data-ctstat="gencon">
           <div class="hs-top"><span class="hs-l">Tổng thầu</span></div>
           <div class="hs-mid"><div class="hs-val-wrap"><span class="hs-v">${gcList.length}</span><span class="hs-u">đơn vị</span></div></div>
-        </div>
-        <div class="ho-stat" style="--st-c:#c2410c" data-ctstat="investor">
+        </div>`}
+        ${isCtr && !ctrSeesInv ? '' : `<div class="ho-stat" style="--st-c:#c2410c" data-ctstat="investor">
           <div class="hs-top"><span class="hs-l">Chủ đầu tư</span></div>
           <div class="hs-mid"><div class="hs-val-wrap"><span class="hs-v">${invList.length}</span><span class="hs-u">đơn vị</span></div></div>
         </div>`}
@@ -19473,7 +19496,8 @@ th { font-weight: 600; }
           <button type="button" class="on" data-ctab="all">Tất cả</button>
           <button type="button" data-ctab="staff">Ban Quản lý <span class="tab-cnt">${staffList.length}</span></button>
           <button type="button" data-ctab="contractor">Nhà thầu <span class="tab-cnt">${ctrList.length}</span></button>
-          ${isCtr && !ctrSeesGc ? '' : `<button type="button" data-ctab="gencon">Tổng thầu <span class="tab-cnt">${gcList.length}</span></button><button type="button" data-ctab="investor">Chủ đầu tư <span class="tab-cnt">${invList.length}</span></button>`}
+          ${isCtr && !ctrSeesGc ? '' : `<button type="button" data-ctab="gencon">Tổng thầu <span class="tab-cnt">${gcList.length}</span></button>`}
+          ${isCtr && !ctrSeesInv ? '' : `<button type="button" data-ctab="investor">Chủ đầu tư <span class="tab-cnt">${invList.length}</span></button>`}
         </div>
         <input type="search" id="ctSearchIn" class="reg-search" placeholder="Tìm theo họ tên, đơn vị, phòng ban, SĐT, email…">
       </div>
@@ -19621,19 +19645,30 @@ th { font-weight: 600; }
           </div>`;
       }
 
-      if ((!isCtr || ctrSeesGc) && (curTab === 'all' || curTab === 'investor')) {
+      if ((!isCtr || ctrSeesInv) && (curTab === 'all' || curTab === 'investor')) {
         const fi = gcFilter(invList, q);
         html += `
           <div class="set-card ctr-card gc-list inv-list ct-sec ${secOpen('investor') ? 'open' : ''}" data-sec="investor">
             <div class="set-head ct-sec-head" role="button" tabindex="0" aria-expanded="${secOpen('investor')}" title="Bấm để xem / thu gọn">
               <h3><i class="ct-caret" aria-hidden="true">▸</i>Thông tin liên hệ Chủ đầu tư (${fi.length})</h3>
-              <span class="gc-head-acts">${gcEditable && aid !== ALL_BOARDS_ID ? '<button type="button" class="btn sm primary" id="invNewBtn">+ Thêm Chủ đầu tư</button>' : '<span class="pill warn">Danh mục Chủ đầu tư</span>'}</span>
+              ${(() => {
+                if (isCtr) return '<span class="pill warn">Danh mục Chủ đầu tư</span>';
+                const op = aid !== ALL_BOARDS_ID ? invOpenOf(aid) : null;
+                const who = op ? esc('Mở khóa bởi ' + anonActor(op.by) + ' · ' + op.at) : '';
+                const lockBtn = aid !== ALL_BOARDS_ID && canLockGc()
+                  ? `<button type="button" class="btn sm gc-lock-btn ${op ? 'open' : ''}" id="invLockBtn" aria-pressed="${!op}" title="${op ? who + ' – bấm để khóa lại (chỉ nội bộ xem)' : 'Đang khóa: chỉ nội bộ xem. Bấm để mở khóa cho Nhà thầu xem'}">${op ? '🔓 Nhà thầu xem được' : '🔒 Chỉ nội bộ xem'}</button>`
+                  : (aid !== ALL_BOARDS_ID ? `<span class="pill ${op ? 'gc-open-pill' : 'gc-lock-pill'}" title="${op ? who : 'Nhà thầu không xem được mục này'}">${op ? '🔓 Nhà thầu xem được' : '🔒 Chỉ nội bộ'}</span>` : '');
+                const addBtn = gcEditable && aid !== ALL_BOARDS_ID ? '<button type="button" class="btn sm primary" id="invNewBtn">+ Thêm Chủ đầu tư</button>' : '';
+                return `<span class="gc-head-acts">${lockBtn}${addBtn || (lockBtn ? '' : '<span class="pill warn">Danh mục Chủ đầu tư</span>')}</span>`;
+              })()}
             </div>
             <div class="ct-sec-body">${gcCardsHtml(fi, { kind: 'inv', editable: gcEditable, isOpen: ctOpen, empty: invList.length ? 'Không có Chủ đầu tư phù hợp' : 'Chưa có Chủ đầu tư nào' })}</div>
           </div>`;
       }
 
       host.innerHTML = html;
+      const ilb = $('#invLockBtn', host);
+      if (ilb) ilb.onclick = () => toggleInvLock(Number(aid), () => { S.ctTab = curTab; renderContactsView(v); });
       const inb = $('#invNewBtn', host);
       if (inb) inb.onclick = () => openGenconModal({ board_id: Number(aid), people: [] }, () => { S.ctTab = curTab; renderContactsView(v); }, { kind: 'inv' });
       const lb = $('#gcLockBtn', host);

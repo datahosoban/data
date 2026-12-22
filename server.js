@@ -309,7 +309,7 @@ function filterDB(db, actor) {
   // Tổng thầu: chỉ gửi cho Nhà thầu khi Hành chính / Admin đã Mở khóa mục này cho Ban (mặc định chỉ nội bộ xem)
   const brd = db.boards.find((b) => Number(b.id) === bid);
   out.gencons = (brd && brd.gc_public && brd.gc_public.on) ? (db.gencons || []).filter((x) => Number(x.board_id) === bid) : [];
-  out.investors = (brd && brd.gc_public && brd.gc_public.on) ? (db.investors || []).filter((x) => Number(x.board_id) === bid) : []; // Chủ đầu tư: cùng khóa với Tổng thầu
+  out.investors = (brd && brd.inv_public && brd.inv_public.on) ? (db.investors || []).filter((x) => Number(x.board_id) === bid) : []; // Chủ đầu tư: khóa riêng (mặc định chỉ nội bộ xem)
   out.chats = scopeChats(db, actor, false);
   return out;
 }
