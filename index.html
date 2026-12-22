@@ -12143,7 +12143,7 @@ th { font-weight: 600; }
       gthd_pl: money(num(v.contract_val) || L.arcVal),
       gtthlk: money(num(v.perf_cum) || (prev + curr)),
       gtthkn: money(num(v.perf_curr) || curr),
-      gt_tt: money(num(v.approve_val) || curr),
+      gt_tt: money(curr),
       gt_phat: fmtMoney(num(v.penalty)),
       de_xuat: String(v.proposal || '').trim() || 'Không',
       nguoi_lap: String(v.preparer || (() => { const l = ttQsList(bid), me = currentUser(); if (me && l.some(n => norm(n) === norm(me.name))) return me.name; const pic = l.find(n => norm(n) === norm(v.pic || '')); return pic || l[0] || ''; })()).trim(),
@@ -12372,7 +12372,6 @@ th { font-weight: 600; }
         <label class="fld tt-wide"><span class="fl">Gói thầu</span><input name="package_name" value="${esc(s.package_name || '')}" placeholder="Tự lấy tên Hợp đồng"></label>
         ${money('perf_cum', 'Thực hiện lũy kế đến kỳ này (VNĐ)')}
         ${money('perf_curr', 'Thực hiện đợt này (VNĐ)')}
-        ${money('approve_val', 'Đề nghị phê duyệt TT đợt này (VNĐ)')}
         ${money('penalty', 'Phạt &amp; khấu trừ khác (VNĐ)')}
         <label class="fld full"><span class="fl">Đề xuất khác (nếu có)</span><input name="proposal" value="${esc(s.proposal || '')}"></label>
         <label class="fld full"><span class="fl">Ghi chú</span><input name="note" value="${esc(s.note || '')}"></label>
@@ -12389,16 +12388,27 @@ th { font-weight: 600; }
     const curVals = () => {
       if (ro) return {};
       const fd = Object.fromEntries(new FormData(f));
-      ['contract_val', 'paid_prev', 'paid_curr', 'perf_cum', 'perf_curr', 'approve_val', 'penalty'].forEach(k => { fd[k] = parseNum(fd[k]); });
+      ['contract_val', 'paid_prev', 'paid_curr', 'perf_cum', 'perf_curr', 'penalty'].forEach(k => { fd[k] = parseNum(fd[k]); });
       return fd;
     };
-    const syncTt = () => {
+    const syncTt = (ev) => {
+      // Lũy kế / Thực hiện đợt này: tự điền thẳng vào ô (cập nhật theo số thanh toán), trừ khi người dùng đã tự sửa
+      if (!ro) {
+        const a0 = ttAutoData(s, Object.assign({}, curVals(), { perf_cum: 0, perf_curr: 0 })).v;
+        [['perf_cum', 'gtthlk'], ['perf_curr', 'gtthkn']].forEach(([k, t]) => {
+          const el = f[k];
+          if (!el || (ev && ev.target === el)) return;
+          const now = String(el.value || '').trim(), auto = a0[t] || '';
+          const wasAuto = !now || el.dataset.auto === now || (el.dataset.auto == null && parseNum(now) === parseNum(auto));
+          if (wasAuto) { el.value = auto; el.dataset.auto = auto; }
+        });
+      }
       const a = ttAutoData(s, curVals()).v;
-      [['perf_cum', 'gtthlk'], ['perf_curr', 'gtthkn'], ['approve_val', 'gt_tt'], ['penalty', 'gt_phat']].forEach(([k, t]) => { if (f[k]) f[k].placeholder = a[t] ? 'Tự lấy: ' + a[t] : '0'; });
+      [['perf_cum', 'gtthlk'], ['perf_curr', 'gtthkn'], ['penalty', 'gt_phat']].forEach(([k, t]) => { if (f[k]) f[k].placeholder = a[t] ? 'Tự lấy: ' + a[t] : '0'; });
       if (f.package_name) f.package_name.placeholder = a.muc_dich ? 'Tự lấy: ' + a.muc_dich : 'Tên gói thầu';
       if (f.gencon_name && f.gencon_name.options[0]) f.gencon_name.options[0].textContent = !f.gencon_name.value && a.tong_thau ? `Tự lấy: ${a.tong_thau}` : '— Tự lấy theo Dự án —';
     };
-    const sync = () => { $('#seRemain').value = fmtMoney(setRemain(f.contract_val.value, f.paid_prev.value, f.paid_curr.value)); syncTt(); };
+    const sync = (ev) => { $('#seRemain').value = fmtMoney(setRemain(f.contract_val.value, f.paid_prev.value, f.paid_curr.value)); syncTt(ev); };
     $('#seTtr').onclick = () => ttPreview(s, curVals());
     const setMoney = (k, v) => { f[k].value = v ? fmtMoney(v) : ''; };
     const fillIfEmpty = (k, v) => { if (v && !String(f[k].value || '').trim()) f[k].value = v; };
@@ -12467,12 +12477,12 @@ th { font-weight: 600; }
       if (!parseNum(f.paid_curr.value) && r.amount) setMoney('paid_curr', r.amount);
       drawLink(true);
     };
-    $$('.bid-money', f).forEach(el => el.addEventListener('input', () => { const n = parseNum(el.value); el.value = n ? fmtMoney(n) : ''; sync(); }));
+    $$('.bid-money', f).forEach(el => el.addEventListener('input', (e) => { const n = parseNum(el.value); el.value = n ? fmtMoney(n) : ''; sync(e); }));
     f.record_id.onchange = applyRec;
     f.contract_no.addEventListener('input', () => { if (ctMap.has(f.contract_no.value.trim())) drawLink(true); });
     f.contract_no.addEventListener('change', () => drawLink(true));
     if (isNew && s.record_id) applyRec(); else drawLink(false);
-    f.addEventListener('input', syncTt);
+    f.addEventListener('input', (e) => syncTt(e));
     syncTt();
     $('#seCancel').onclick = () => UI.closeModal();
     if ($('#seDel')) $('#seDel').onclick = () => UI.openConfirm({
@@ -12500,7 +12510,7 @@ th { font-weight: 600; }
         status: fd.status, pic: String(fd.pic || '').trim(), note: String(fd.note || '').trim(),
         gencon_name: String(fd.gencon_name || '').trim(),
         sign_date: String(fd.sign_date || '').trim(), package_name: String(fd.package_name || '').trim(),
-        perf_cum: parseNum(fd.perf_cum), perf_curr: parseNum(fd.perf_curr), approve_val: parseNum(fd.approve_val), penalty: parseNum(fd.penalty),
+        perf_cum: parseNum(fd.perf_cum), perf_curr: parseNum(fd.perf_curr), penalty: parseNum(fd.penalty),
         proposal: String(fd.proposal || '').trim()
       };
       patch.paid_remain = setRemain(patch.contract_val, patch.paid_prev, patch.paid_curr);
