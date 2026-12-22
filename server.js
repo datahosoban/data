@@ -140,6 +140,12 @@ function normDB(db) {
   // drawings = Bản vẽ phát hành (Sổ tiếp nhận + nhật ký phát hành, Hành chính nhập từ Excel)
   ['users', 'contractors', 'records', 'boards', 'archives', 'audit', 'packages', 'settlements', 'gencons', 'investors', 'drawings'].forEach((k) => { if (!Array.isArray(db[k])) db[k] = []; });
   if (!Number.isFinite(Number(db.seq))) db.seq = 0;
+  // Hồ sơ cũ chưa ghi người nộp phía Nhà thầu: lấy theo dòng lịch sử đầu tiên "Họ tên [@tên đăng nhập]"
+  for (const r of db.records) if (r && r.person_id === undefined) {
+    const un = /\[@([^\]\s]+)\]$/.exec(String((Array.isArray(r.history) && r.history[0] && r.history[0].actor) || ''));
+    const c = un && db.contractors.find((x) => x && x.company === r.contractor && Number(x.board_id) === Number(r.board_id)), p = c && (c.people || []).find((x) => x && lc(x.username) === lc(un[1]));
+    r.person_id = p ? Number(p.id) : null;
+  }
   return db;
 }
 async function loadDB() {
@@ -152,23 +158,23 @@ async function loadDB() {
 }
 
 // Chỉ mục nhẹ trong bộ nhớ: tài khoản (còn / khóa / vai trò / Ban / dấu mật khẩu) và file đính kèm thuộc tài liệu nào
-const IDX = { at: 0, acct: new Map(), files: new Map() };
+const IDX = { at: 0, acct: new Map(), files: new Map(), own: new Map() }; // own: Hồ sơ → cá nhân Nhà thầu đã nộp
 const pwMark = (h) => crypto.createHash('sha256').update(String(h || '')).digest('hex').slice(0, 16);
 function indexDB(db) {
   const acct = new Map(), files = new Map();
   for (const u of db.users) if (u && u.id != null) acct.set('u:' + u.id, { role: u.role, board: u.board_id == null ? null : Number(u.board_id), locked: u.status === 'locked', pv: pwMark(u.password), name: u.name || u.username || '', hidden: !!u.hidden });
   for (const c of db.contractors) if (c && c.id != null) {
-    acct.set('c:' + c.id, { role: 'contractor', board: Number(c.board_id), locked: c.status === 'locked', pv: pwMark(c.password), name: c.company || c.name || '', company: c.company,
-      people: new Map((Array.isArray(c.people) ? c.people : []).filter((p) => p && p.id != null).map((p) => [Number(p.id), { name: p.name || '', username: p.username || '', ok: !p.status || p.status === 'active' }])) });
+    acct.set('c:' + c.id, { role: 'contractor', board: Number(c.board_id), locked: c.status === 'locked', pv: pwMark(c.password), name: c.company || c.name || '', company: c.company });
+    for (const p of Array.isArray(c.people) ? c.people : []) if (p && p.id != null) acct.set('p:' + p.id, { role: 'contractor', cid: Number(c.id), board: Number(c.board_id), locked: c.status === 'locked' || !personOn(p), pv: p.password ? pwMark(p.password) : '', name: p.name || '', username: p.username || '', company: c.company });
   }
   for (const d of db.archives) {
     if (!d) continue;
-    const ref = { board: Number(d.board_id), contractor: d.contractor, internal: d.scope === 'internal' };
+    const ref = { board: Number(d.board_id), contractor: d.contractor, internal: d.scope === 'internal', rec: Number(d.record_id) || 0 };
     const add = (k) => { if (k) { const key = String(k); if (!files.has(key)) files.set(key, []); files.get(key).push(ref); } };
     if (d.pdf) add(d.pdf.key);
     if (Array.isArray(d.images)) d.images.forEach((i) => i && add(i.key));
   }
-  IDX.acct = acct; IDX.files = files; IDX.at = Date.now();
+  IDX.acct = acct; IDX.files = files; IDX.own = new Map(db.records.filter((r) => r && r.person_id).map((r) => [Number(r.id), Number(r.person_id)])); IDX.at = Date.now();
 }
 async function freshIndex() { if (Date.now() - IDX.at > 10 * 1000) await loadDB(); }
 
@@ -200,6 +206,7 @@ async function saveDB(db, e2e) { // e2e: lưu kèm khóa tin nhắn trong cùng 
 async function hashPlainPasswords(db) {
   let changed = false;
   for (const u of db.users) if (u && u.password && !isHashed(u.password)) { u.password = await bcrypt.hash(String(u.password), 10); changed = true; }
+  for (const c of db.contractors) for (const p of (c && Array.isArray(c.people) ? c.people : [])) if (p && p.password && !isHashed(p.password)) { p.password = await bcrypt.hash(String(p.password), 10); changed = true; }
   for (const c of db.contractors) if (c && c.password && !isHashed(c.password)) { c.password = await bcrypt.hash(String(c.password), 10); changed = true; }
   return changed;
 }
@@ -229,7 +236,7 @@ async function getActor(req) {
   const a = IDX.acct.get(actorKey(s));
   if (!a || a.locked || !s.pv || s.pv !== a.pv) { await store.delSession(t); return null; }
   if (s.type === 'contractor') {
-    if (s.actorId) { const p = a.people.get(Number(s.actorId)); if (!p || !p.ok) { await store.delSession(t); return null; } }
+    if (s.actorId && a.cid !== Number(s.contractorId)) { await store.delSession(t); return null; }
     return Object.assign(sessOf(s), { boardId: a.board });
   }
   const free = a.role === 'admin' || (a.role === 'admin_sub' && !(Number(a.board) > 0)); // được tự chọn Ban làm việc
@@ -239,8 +246,7 @@ async function getActor(req) {
 function actorLabel(actor) {
   const a = IDX.acct.get(actorKey(actor));
   if (!a) return '';
-  if (actor.type === 'contractor' && actor.actorId) { const p = a.people.get(Number(actor.actorId)); if (p) return p.name + (p.username ? ` [@${p.username}]` : ''); }
-  return a.name;
+  return actor.actorId && a.username ? `${a.name} [@${a.username}]` : a.name;
 }
 
 // Mật khẩu mặc định / quá dễ đoán: đăng nhập được nhưng bắt buộc đổi ngay
@@ -270,7 +276,12 @@ setInterval(() => { for (const k of [...fails.keys()]) failCount(k); }, 10 * 60 
 const TOO_MANY = { error: 'too_many', message: 'Nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút.' };
 const DUMMY_HASH = bcrypt.hashSync(crypto.randomBytes(12).toString('hex'), 10);
 
-function actorKey(actor) { return actor.type === 'contractor' ? 'c:' + actor.contractorId : 'u:' + actor.userId; }
+// u: cán bộ Ban · c: tài khoản tổng Nhà thầu · p: tài khoản cá nhân thuộc Nhà thầu
+function actorKey(actor) { return actor.type === 'contractor' ? (actor.actorId ? 'p:' + actor.actorId : 'c:' + actor.contractorId) : 'u:' + actor.userId; }
+const personOf = (c, id) => (c && Array.isArray(c.people) ? c.people : []).find((p) => p && Number(p.id) === Number(id));
+const personOn = (p) => !!p && (!p.status || p.status === 'active');
+// Tài khoản đang đăng nhập (đúng chỗ giữ mật khẩu của người đó)
+const accOf = (db, a) => { if (a.type !== 'contractor') return db.users.find((u) => Number(u.id) === Number(a.userId)); const c = db.contractors.find((x) => Number(x.id) === Number(a.contractorId)); return a.actorId ? personOf(c, a.actorId) : c; };
 
 // ====================================================================
 // 2B. TRẠNG THÁI HOẠT ĐỘNG TÀI KHOẢN — trình duyệt báo về ~30 giây/lần khi đang mở app
@@ -288,8 +299,7 @@ async function presLoad() {
 }
 function presKeys(actor) {
   if (!actor) return [];
-  if (actor.type === 'contractor') return ['c:' + actor.contractorId].concat(actor.actorId ? ['p:' + actor.actorId] : []);
-  return ['u:' + actor.userId];
+  return [actorKey(actor)];
 }
 async function presSave(force) {
   const now = Date.now();
@@ -315,8 +325,8 @@ function presFor(db, actor) {
   const bid = bidOf(actor);
   const ok = new Set();
   (db.users || []).forEach((u) => { if (isAdmin || Number(u.board_id) === bid || !u.board_id) ok.add('u:' + u.id); });
-  if (actor.type === 'staff') (db.contractors || []).forEach((c) => {
-    if (!isAdmin && Number(c.board_id) !== bid) return;
+  (db.contractors || []).forEach((c) => {
+    if (actor.type === 'staff' ? !isAdmin && Number(c.board_id) !== bid : Number(c.id) !== Number(actor.contractorId)) return;
     ok.add('c:' + c.id);
     (c.people || []).forEach((p) => ok.add('p:' + p.id));
   });
@@ -334,7 +344,17 @@ async function presDB() {
 // 3. LỌC DỮ LIỆU KHI ĐỌC — mỗi vai chỉ nhận đúng phần được xem, không có mật khẩu
 // ====================================================================
 // pw_new = mật khẩu do người tạo tài khoản đặt, chủ tài khoản chưa tự đổi; pw_at = lần đổi gần nhất; pw_ask = lần gần nhất bấm "Để sau"
-function stripPwUser(u) { const { password, pw_new, pw_at, pw_ask, ...rest } = u; return rest; }
+const stripPw = ({ password, pw_new, pw_at, pw_ask, pw_set, ...rest }) => rest;
+const stripPerson = (p) => (p.password ? Object.assign(stripPw(p), { pw_set: true }) : stripPw(p)); // pw_set: đã có mật khẩu riêng
+function stripPwUser(u) { const r = stripPw(u); if (Array.isArray(r.people)) r.people = r.people.filter(Boolean).map(stripPerson); return r; }
+// Phần của công ty gửi cho một tài khoản: tài khoản tổng nhận đủ; cá nhân chỉ nhận thông tin của mình + tên đồng nghiệp
+function ctrFor(c, personId) {
+  const o = stripPwUser(c); if (!personId) return o;
+  o.people = (o.people || []).map((p) => (Number(p.id) === Number(personId) ? p : { id: p.id, name: p.name, username: p.username, title: p.title, dept: p.dept, status: p.status, pw_set: p.pw_set }));
+  return o;
+}
+// So sánh 2 bản của một Nhà thầu: bỏ qua mật khẩu và lần đăng nhập gần nhất của từng người
+const ctrView = (c) => (Array.isArray(c.people) ? Object.assign({}, c, { people: c.people.filter(Boolean).map((p) => { const { last_at, ...r } = stripPw(p); return r; }) }) : c);
 const PW_REMIND_MS = 60 * 864e5; // nhắc đổi mật khẩu 60 ngày 1 lần
 const pwDue = (a) => !!a.pw_at && Date.now() - Math.max(Number(a.pw_at) || 0, Number(a.pw_ask) || 0) >= PW_REMIND_MS;
 function threadHasKey(tid, key) {
@@ -354,31 +374,43 @@ async function e2eAll() { const r = await store.getKV(E2E_KEY); try { return (r 
 const inBoardChat = (u, bid) => u.role === 'admin' || Number(u.board_id) === bid || (u.role === 'admin_sub' && !(Number(u.board_id) > 0));
 // Người tham gia một cuộc trò chuyện (tài khoản còn tồn tại, không bị khóa)
 function chatParts(db, tid, from) {
-  const live = (k) => { const id = Number(k.slice(2)), a = (k[0] === 'c' ? db.contractors : db.users).find((x) => x && Number(x.id) === id); return !!a && a.status !== 'locked'; };
+  const live = (k) => { const id = Number(k.slice(2)); if (k[0] === 'p') { const c = db.contractors.find((x) => x && personOf(x, id)); return !!c && c.status !== 'locked' && personOn(personOf(c, id)); } const a = (k[0] === 'c' ? db.contractors : db.users).find((x) => x && Number(x.id) === id); return !!a && a.status !== 'locked'; };
   let ks = [];
   if (tid.startsWith('dm:')) ks = tid.slice(3).split('|');
   else if (tid.startsWith('g:')) { const g = (db.chats.groups || []).find((x) => String(x.id) === tid.slice(2)); ks = (g && Array.isArray(g.members) && g.members) || []; }
   else if (tid.startsWith('grp:')) ks = db.users.filter((u) => u && inBoardChat(u, Number(tid.slice(4)))).map((u) => 'u:' + u.id);
-  return [...new Set(ks.map(String).concat(from ? [from] : []))].filter((k) => /^[uc]:\d+$/.test(k) && live(k));
+  return [...new Set(ks.map(String).concat(from ? [from] : []))].filter((k) => /^[ucp]:\d+$/.test(k) && live(k));
 }
 // Khóa công khai của những người mà tài khoản này có thể nhắn
 async function pubKeys(db, actor) {
   const E = await e2eAll(), me = actorKey(actor), bid = bidOf(actor), adm = actor.type === 'staff' && actor.role === 'admin', out = {};
   const mates = new Set([me]); (db.chats.groups || []).forEach((g) => { if (Array.isArray(g.members) && g.members.includes(me)) g.members.forEach((k) => mates.add(k)); });
   (db.chats.msgs || []).forEach((m) => { if (threadHasKey(m.tid, me)) String(m.tid).slice(3).split('|').forEach((k) => mates.add(k)); });
-  for (const u of db.users) { const k = 'u:' + u.id; if (E[k] && (adm || inBoardChat(u, bid) || mates.has(k))) out[k] = [E[k].kid, E[k].pub]; }
-  for (const c of db.contractors) { const k = 'c:' + c.id; if (E[k] && (adm || mates.has(k) || (actor.type === 'staff' && Number(c.board_id) === bid))) out[k] = [E[k].kid, E[k].pub]; }
+  const pub = (e) => (e.rst && Date.now() - e.rst < 30 * 864e5 ? [e.kid, e.pub, e.rst] : [e.kid, e.pub]); // rst: lúc khóa bị tạo lại vì mật khẩu do người khác đặt lại
+  for (const u of db.users) { const k = 'u:' + u.id; if (E[k] && (adm || inBoardChat(u, bid) || mates.has(k))) out[k] = pub(E[k]); }
+  for (const c of db.contractors) { const near = adm || (actor.type === 'staff' ? Number(c.board_id) === bid : Number(c.id) === Number(actor.contractorId)); for (const k of ['c:' + c.id].concat((c.people || []).filter(Boolean).map((p) => 'p:' + p.id))) if (E[k] && (near || mates.has(k))) out[k] = pub(E[k]); }
   return out;
 }
+// Cuộc trò chuyện tài khoản này đang tham gia
+function threadTest(db, actor) {
+  const me = actorKey(actor), bid = Number(actor.boardId), adm = actor.type === 'staff' && actor.role === 'admin';
+  const g = new Set((db.chats.groups || []).filter((x) => Array.isArray(x.members) && x.members.includes(me)).map((x) => 'g:' + x.id));
+  return (t) => (t.startsWith('dm:') ? threadHasKey(t, me) : t.startsWith('grp:') ? actor.type === 'staff' && (adm || Number(t.slice(4)) === bid) : g.has(t));
+}
+const okPub = async (kid, pub) => { // khóa công khai phải đúng là điểm P-256, mã khóa phải khớp
+  if (!/^[a-f0-9]{16}$/.test(String(kid)) || !isB64(pub, 100)) return false;
+  try { await crypto.webcrypto.subtle.importKey('raw', Buffer.from(pub, 'base64'), { name: 'ECDH', namedCurve: 'P-256' }, false, []); } catch (_) { return false; }
+  return sha256(Buffer.from(pub, 'base64')).slice(0, 16) === kid;
+};
+// Tài khoản đang dùng mật khẩu do người khác đặt (chỉ báo cho chính chủ)
+const ownPw = (db, a) => { const x = accOf(db, a); return !!(x && x.pw_new); };
 function scopeChats(db, actor) {
   const me = actorKey(actor), bid = Number(actor.boardId), adm = actor.type === 'staff' && actor.role === 'admin';
-  const groups = (db.chats.groups || []).filter((g) => Array.isArray(g.members) && g.members.includes(me));
-  const groupTids = new Set(groups.map((g) => 'g:' + g.id));
-  const inThread = (t) => (t.startsWith('dm:') ? threadHasKey(t, me) : t.startsWith('grp:') ? actor.type === 'staff' && (adm || Number(t.slice(4)) === bid) : groupTids.has(t));
+  const groups = (db.chats.groups || []).filter((g) => Array.isArray(g.members) && g.members.includes(me)), inThread = threadTest(db, actor);
   const msgs = [];
   for (const m of db.chats.msgs || []) {
     if (!inThread(String(m.tid))) continue;
-    if (!m.c) { msgs.push(m); continue; }
+    if (!m.c) { const { to: who, ...o } = m; if (!who || who.includes(me)) msgs.push(o); continue; }
     if (!m.to.includes(me)) continue; // vào nhóm sau khi tin đã gửi: không nhận tin cũ
     const { to, k, ...o } = m;
     if (k[me]) { o.k = { [me]: k[me] }; const need = to.filter((w) => !k[w]); if (need.length) o.need = need; } // need: người tham gia chưa có khóa lúc gửi
@@ -435,6 +467,13 @@ const chatFilesOf = (db) => { const r = new Set(); for (const m of db.chats.msgs
 async function dropChatFiles(before, db) { const now = chatFilesOf(db); for (const k of before) if (!now.has(k)) await store.delChatFile(k); }
 // Ảnh tải lên mà không gửi: dọn sau 1 ngày
 async function sweepChatFiles(db) { const used = chatFilesOf(db); for (const f of await store.listChatFiles()) if (!used.has(f.key.split('.').slice(0, 3).join('.')) && Date.now() - Number(f.key.split('.')[1]) > 864e5) await store.delFile(f.key); }
+// Thu hồi tin của chính mình: gửi trong vòng 2 ngày → mất hẳn, không để lại dấu; gửi quá 2 ngày → xóa nội dung, ô tin nhắn ghi "đã được thu hồi"
+const RECALL_MS = 2 * 864e5;
+function chatRecall(db, me, ids) {
+  const mine = (m) => m.from === me && !m.sys && !m.recalled && ids.has(Number(m.id)), now = Date.now(); let n = 0;
+  db.chats.msgs = db.chats.msgs.map((m) => { if (!mine(m) || now - m.ts <= RECALL_MS) return m; n++; return { id: m.id, tid: m.tid, from: m.from, by: m.by, ts: m.ts, to: m.to, recalled: true }; });
+  return n + chatDrop(db, mine);
+}
 function chatDrop(db, test) {
   const gone = db.chats.gone = db.chats.gone || {}, now = Date.now(); let n = 0;
   db.chats.msgs = db.chats.msgs.filter((m) => { if (!test(m)) return true; gone[m.id] = [now, m.from]; n++; return false; });
@@ -491,9 +530,10 @@ function filterDB(db, actor) {
   out.boards = db.boards.filter((b) => Number(b.id) === bid).map((b) => { const { sug_del, dwg_imp, ...rest } = b; return rest; }); // không gửi tên đơn vị / dự án đã xóa cho Nhà thầu
   out.users = db.users.filter((u) => !u.hidden && Number(u.board_id) === bid)
     .map((u) => ({ id: u.id, name: u.name, role: u.role, board_id: u.board_id, dept: u.dept, title: u.title, phone: u.phone, email: u.email })); // chỉ thông tin liên hệ
-  out.contractors = self ? [stripPwUser(self)] : [];
-  out.records = db.records.filter((r) => r.contractor === company && Number(r.board_id) === bid && r.scope !== 'internal');
-  out.archives = (db.archives || []).filter((d) => d.contractor === company && Number(d.board_id) === bid && d.scope !== 'internal');
+  out.contractors = self ? [ctrFor(self, actor.actorId)] : [];
+  out.records = db.records.filter((r) => canWriteRecord(r, actor, false, company)); // tài khoản tổng: mọi Hồ sơ của công ty; cá nhân: chỉ Hồ sơ mình nộp
+  const seeRec = new Set(out.records.map((r) => Number(r.id)));
+  out.archives = (db.archives || []).filter((d) => d.contractor === company && Number(d.board_id) === bid && d.scope !== 'internal' && (!actor.actorId || seeRec.has(Number(d.record_id))));
   Object.keys(out).forEach((k) => { if (out[k] && typeof out[k] === 'object' && !['boards', 'users', 'contractors', 'records', 'archives', 'chats'].includes(k)) delete out[k]; }); // mục khác: không gửi
   out.audit = [];
   out.packages = []; out.settlements = []; out.drawings = [];
@@ -514,7 +554,8 @@ function canWriteRecord(r, actor, isAdmin, company) {
   if (isAdmin) return true;
   if (actor.type === 'staff') return Number(r.board_id) === bidOf(actor);
   // nhà thầu: chỉ Hồ sơ của công ty mình, không phải Hồ sơ Nội bộ (Nhà thầu không xem được nên cũng không được sửa/xóa)
-  return r.contractor === company && Number(r.board_id) === bidOf(actor) && r.scope !== 'internal';
+  // tài khoản cá nhân: chỉ Hồ sơ do chính người đó nộp
+  return r.contractor === company && Number(r.board_id) === bidOf(actor) && r.scope !== 'internal' && (!actor.actorId || Number(r.person_id) === Number(actor.actorId));
 }
 
 // ---- Quy trình Hồ sơ: ai đang giữ khâu nào (trùng với isWaitingMe trong index.html) ----
@@ -556,7 +597,7 @@ function allowedRecord(s, r, actor, company) {
   }
   const role = actor.role, hc = role === 'admin_office';
   const m = clone(s);
-  m.board_id = r.board_id;
+  m.board_id = r.board_id; m.person_id = r.person_id || null; // người nộp phía Nhà thầu: không đổi được
   m.history = mergeHistory(r.history, s.history, label);
   if (s.stage !== r.stage) {
     if (!holdsStage(role, r.stage) || !STAGE_HOLDERS[s.stage]) return null;
@@ -609,13 +650,14 @@ async function mergeList(fullArr, subArr, ctx, o) {
   const subById = new Map((subArr || []).filter((x) => x && x.id != null).map((x) => [String(x.id), x]));
   const keep = [];
   const news = [];
+  const view = o.view || ((x) => x), same = (a, b) => sameItem(view(a), view(b), o.ignore);
   const stamp = (m) => { m._v = ctx.seq; m._by = ctx.me; return m; };
   for (const f of (fullArr || [])) {
     const id = String(f && f.id);
     const sItem = subById.get(id);
     if (!o.canWrite(f)) {
       keep.push(f);
-      if (sItem) { subById.delete(id); if (sItem._v == null && !sameItem(sItem, f, o.ignore)) news.push(sItem); }
+      if (sItem) { subById.delete(id); if (sItem._v == null && !same(sItem, f)) news.push(sItem); }
       continue;
     }
     subById.delete(id);
@@ -630,7 +672,7 @@ async function mergeList(fullArr, subArr, ctx, o) {
       keep.push(f); news.push(sItem); continue; // trùng mã với mục khác → thêm như mục mới
     }
     const forced = o.force ? await o.force(sItem, f) : false; // vd: Admin đặt lại mật khẩu (trường mật khẩu không tính khi so sánh)
-    if (!forced && sameItem(sItem, f, o.ignore)) { keep.push(f); continue; }
+    if (!forced && same(sItem, f)) { keep.push(f); continue; }
     if ((Number(sItem._v) || 0) >= fv || mine) {
       const m = await o.onUpdate(sItem, f);
       keep.push(m ? stamp(m) : f);
@@ -674,44 +716,64 @@ function cleanAudit(l, actor, label, bid) {
     const inB = Number(r.item.board_id) === bid;
     if (mng && r.store === 'user') { if (inB && !['admin', 'admin_sub'].includes(r.item.role)) row.restore = r; }
     else if (mng && ['contractor', 'archive_doc', 'archive'].includes(r.store)) { if (inB || r.store === 'archive') row.restore = r; }
-    else if (r.store === 'contractor_person' && (mng || Number(r.contractor_id) === Number(actor.contractorId))) row.restore = { store: r.store, contractor_id: r.contractor_id, item: Object.assign({}, r.item, mng ? {} : { status: 'pending' }) };
+    else if (r.store === 'contractor_person' && !actor.actorId && (mng || Number(r.contractor_id) === Number(actor.contractorId))) row.restore = { store: r.store, contractor_id: r.contractor_id, item: Object.assign({}, r.item, mng ? {} : { status: 'pending' }) };
   }
   return row;
 }
 
 // Nhà thầu tự cập nhật danh sách người đăng ký (mọi thông tin khác của công ty giữ nguyên bản máy chủ)
-const PERSON_FIELDS = ['name', 'title', 'dept', 'phone', 'email', 'cccd', 'note', 'last_at'];
+const PERSON_FIELDS = ['name', 'title', 'dept', 'phone', 'email', 'cccd', 'note'];
 const okPersonName = (u) => /^[a-z0-9._-]{3,40}$/.test(u);
-function mergeOwnContractor(s, c, ctx) {
+const txt = (v, n) => String(v == null ? '' : v).slice(0, n || 300);
+// Tên đăng nhập dùng chung toàn hệ thống (cán bộ, tài khoản tổng, cá nhân) → không trùng nhau
+const nameFree = (ctx, un, key) => !ctx.names.has(un) || ctx.names.get(un) === key;
+const newPersonId = (ctx, id) => { id = Number(id); if (!(Number.isSafeInteger(id) && id > 0 && id < ctx.idMax && !ctx.personIds.has(id))) id = ctx.newId(); ctx.personIds.add(id); return id; };
+// Hành chính / Admin sửa danh sách: mật khẩu từng người lấy từ bản máy chủ, trừ khi được đặt mật khẩu mới
+//   Người mới chỉ do tài khoản tổng đăng ký. mayAdd: trường hợp khôi phục người đã xóa từ Nhật ký
+async function mergePeople(sub, old, ctx, mayAdd) {
+  const by = new Map((Array.isArray(old) ? old : []).filter(Boolean).map((p) => [String(p.id), p])), out = [];
+  for (const s of sub) {
+    if (!s || typeof s !== 'object') continue;
+    const o = by.get(String(s.id)), m = stripPw(clone(s)); let un = lc(s.username);
+    if (o) { by.delete(String(s.id)); if (un !== lc(o.username) && !(okPersonName(un) && nameFree(ctx, un, 'p:' + o.id))) un = lc(o.username); m.last_at = o.last_at || ''; }
+    else { if (!mayAdd(s) || !okPersonName(un) || !nameFree(ctx, un, '')) continue; m.id = newPersonId(ctx, s.id); }
+    m.username = un; ctx.names.set(un, 'p:' + m.id);
+    await setPw(m, s, o || {}, false); if (!m.password) delete m.password;
+    out.push(m);
+  }
+  return out;
+}
+const anyPersonPw = async (s, f) => { for (const p of Array.isArray(s.people) ? s.people : []) if (p && p.password && await isNewPlainPw(p, personOf(f, p.id))) return true; return false; };
+// Tài khoản tổng tự quản lý người của mình (mọi thông tin khác của công ty giữ nguyên bản máy chủ)
+async function mergeOwnContractor(s, c, ctx) {
   const old = Array.isArray(c.people) ? c.people : [];
   const sub = (Array.isArray(s.people) ? s.people : []).filter((p) => p && typeof p === 'object');
   const fresh = (Number(s._v) || 0) >= (Number(c._v) || 0) || c._by === ctx.me;
   const byId = new Map(sub.map((p) => [String(p.id), p]));
-  const txt = (v, n) => String(v == null ? '' : v).slice(0, n || 300);
-  const taken = new Set(old.map((p) => lc(p.username)).concat(lc(c.username)));
   let changed = false;
   const people = [];
   for (const p of old) {
     const q = byId.get(String(p.id));
     byId.delete(String(p.id));
     if (!q) { if (Array.isArray(s.people) && ctx.hasBase && fresh) { changed = true; continue; } people.push(p); continue; }
-    if (!fresh) { people.push(p); continue; }
     const m = Object.assign({}, p);
+    if (await isNewPlainPw(q, p)) { await setPw(m, q, p, false); changed = true; } // đặt lại mật khẩu: luôn nhận
+    if (!fresh) { people.push(m); continue; }
     PERSON_FIELDS.forEach((k) => { if (q[k] !== undefined) m[k] = txt(q[k]); });
     const un = lc(q.username);
-    if (un !== lc(p.username) && okPersonName(un) && !taken.has(un)) { taken.add(un); m.username = un; }
+    if (un !== lc(p.username) && okPersonName(un) && nameFree(ctx, un, 'p:' + p.id)) { ctx.names.set(un, 'p:' + p.id); m.username = un; }
     if (p.status !== 'pending' && ['active', 'locked'].includes(q.status)) m.status = q.status; // đang chờ duyệt: chỉ Hành chính duyệt được
-    if (!sameItem(m, p, ['last_at'])) changed = true;
+    if (!sameItem(m, p)) changed = true;
     people.push(m);
   }
   for (const q of byId.values()) {
     const un = lc(q.username);
-    if (!okPersonName(un) || taken.has(un) || people.length >= 300) continue;
-    taken.add(un);
-    const id = Number(q.id);
-    const m = { id: Number.isSafeInteger(id) && id > 0 && id < ctx.idMax && !ctx.personIds.has(id) ? id : ctx.newId(), username: un };
+    if (!okPersonName(un) || !nameFree(ctx, un, '') || people.length >= 300) continue;
+    const m = { id: newPersonId(ctx, q.id), username: un };
+    ctx.names.set(un, 'p:' + m.id);
     PERSON_FIELDS.forEach((k) => { m[k] = txt(q[k]); });
-    m.status = 'pending'; m.created_at = txt(q.created_at, 30);
+    m.status = 'pending'; m.created_at = txt(q.created_at, 30); m.last_at = '';
+    if (await isNewPlainPw(q, null)) await setPw(m, q, {}, false);
     people.unshift(m); changed = true;
   }
   const out = Object.assign({}, c, { people });
@@ -736,6 +798,9 @@ async function mergeDB(full, sub, actor, ctx) {
   ctx.base = Number(sub.seq) || 0;
   ctx.hasBase = sub.seq != null;
   ctx.personIds = new Set(); full.contractors.forEach((c) => (c.people || []).forEach((p) => p && ctx.personIds.add(Number(p.id))));
+  ctx.names = new Map(); // tên đăng nhập → tài khoản
+  full.contractors.forEach((c) => (c.people || []).forEach((p) => p && ctx.names.set(lc(p.username), 'p:' + p.id)));
+  full.contractors.forEach((c) => c && ctx.names.set(lc(c.username), 'c:' + c.id)); full.users.forEach((u) => u && ctx.names.set(lc(u.username), 'u:' + u.id));
   ctx.seq = (Number(full.seq) || 0) + 1;
   ctx.me = actorKey(actor);
   ctx.conflicts = 0;
@@ -747,9 +812,11 @@ async function mergeDB(full, sub, actor, ctx) {
       canWrite: (r) => canWriteRecord(r, actor, isAdmin, company),
       canDelete: () => isAdmin, // xóa Hồ sơ: chỉ Admin chính
       noRevive: !isAdmin,
+      ignore: ['person_id'],
       onUpdate: (s, r) => {
         if (!isAdmin) return allowedRecord(s, r, actor, company);
         const merged = clone(s);
+        merged.person_id = r.person_id || null;
         merged.board_id = r.board_id; // không "đẩy" Hồ sơ sang Ban khác
         return merged;
       },
@@ -760,7 +827,7 @@ async function mergeDB(full, sub, actor, ctx) {
           if (!bs.some((b) => b && Number(b.id) === Number(cand.board_id))) cand.board_id = bid;
           return cand;
         }
-        cand.board_id = bid;
+        cand.board_id = bid; cand.person_id = actor.type === 'contractor' && actor.actorId ? Number(actor.actorId) : null;
         if (actor.type === 'contractor') { cand.contractor = company; if (cand.scope === 'internal') cand.scope = 'ctr'; }
         return newRecordClean(cand, actor);
       }
@@ -813,7 +880,7 @@ async function mergeDB(full, sub, actor, ctx) {
         if (isSeedAdmin(s)) return null; // máy cầm bản cũ tự chèn tài khoản quản trị mẫu với mật khẩu mặc định → không nhận
         if (full.acct_seed_v1 && isDemoAcct(s)) return null; // tài khoản mẫu cũ đã gỡ: máy còn bản cũ không thêm lại
         const un = lc(s.username);
-        if (!un || full.users.some((x) => lc(x.username) === un && Number(x.id) !== Number(s.id)) || full.contractors.some((x) => lc(x.username) === un)) return null; // trùng tên đăng nhập
+        if (!un || full.users.some((x) => lc(x.username) === un && Number(x.id) !== Number(s.id)) || full.contractors.some((x) => lc(x.username) === un) || String(ctx.names.get(un)).startsWith('p:')) return null; // trùng tên đăng nhập
         const m = clone(s);
         if (!isAdmin) { m.board_id = bid; if (['admin', 'admin_sub'].includes(m.role)) return null; } // Hành chính không tạo được tài khoản Admin
         if (['admin', 'admin_sub'].includes(m.role)) m.hidden = true; // tài khoản Admin luôn ẩn
@@ -834,32 +901,30 @@ async function mergeDB(full, sub, actor, ctx) {
   }
 
   // ---- 4.3 CONTRACTORS ----
+  const wasDel = (store, f) => full.audit.some((l) => l && l.restore && l.restore.store === store && l.restore.item && f(l.restore)); // có dòng xóa trong Nhật ký
   if (canManageCtr && Array.isArray(sub.contractors)) {
     const inScope = (c) => !!c && (isAdmin || Number(c.board_id) === bid);
     out.contractors = await mergeList(full.contractors, sub.contractors, ctx, {
       ignore: ['password', 'pw_new', 'pw_at', 'pw_ask'],
-      force: isNewPlainPw,
+      view: ctrView,
+      force: async (s, f) => await isNewPlainPw(s, f) || anyPersonPw(s, f),
       noRevive: !isAdmin,
       canWrite: inScope,
-      onUpdate: async (s, c) => { const m = clone(s); if (!isAdmin) m.board_id = c.board_id; await setPw(m, s, c, false); return m; },
+      onUpdate: async (s, c) => { const m = clone(s); m.people = Array.isArray(s.people) ? await mergePeople(s.people, c.people, ctx, (p) => wasDel('contractor_person', (r) => Number(r.contractor_id) === Number(c.id) && Number(r.item.id) === Number(p.id))) : c.people || []; if (!isAdmin) m.board_id = c.board_id; await setPw(m, s, c, false); return m; },
       onNew: async (s) => {
         const un = lc(s.username);
-        if (!un || full.users.some((x) => lc(x.username) === un) || full.contractors.some((x) => lc(x.username) === un && Number(x.id) !== Number(s.id))) return null; // trùng tên đăng nhập
-        const m = clone(s); if (!isAdmin) m.board_id = bid;
+        if (!un || full.users.some((x) => lc(x.username) === un) || full.contractors.some((x) => lc(x.username) === un && Number(x.id) !== Number(s.id)) || String(ctx.names.get(un)).startsWith('p:')) return null; // trùng tên đăng nhập
+        ctx.names.set(un, 'c:'); const m = clone(s); if (!isAdmin) m.board_id = bid;
+        m.people = await mergePeople(Array.isArray(s.people) ? s.people : [], [], ctx, () => wasDel('contractor', (r) => lc(r.item.username) === un));
         m.password = (s.password && !isHashed(s.password)) ? await bcrypt.hash(String(s.password), 10) : (s.password || await bcrypt.hash(DEF_PW, 10));
         m.pw_new = true; m.pw_at = Date.now(); delete m.pw_ask;
         return m;
       }
     });
-  } else if (actor.type === 'contractor' && Array.isArray(sub.contractors)) {
-    // Nhà thầu chỉ sửa được danh sách người đăng ký của mình; tên công ty, tài khoản, trạng thái, Ban do Hành chính quản lý
-    out.contractors = full.contractors.map((c) => {
-      if (Number(c.id) === Number(actor.contractorId)) {
-        const s = sub.contractors.find((x) => Number(x.id) === Number(c.id));
-        if (s) return mergeOwnContractor(s, c, ctx);
-      }
-      return c;
-    });
+  } else if (actor.type === 'contractor' && !actor.actorId && Array.isArray(sub.contractors)) {
+    // Tài khoản tổng chỉ sửa được danh sách người của mình; tên công ty, tài khoản, trạng thái, Ban do Hành chính quản lý. Tài khoản cá nhân: không sửa gì ở đây
+    const i = full.contractors.findIndex((c) => Number(c.id) === Number(actor.contractorId)), s = i < 0 ? null : sub.contractors.find((x) => x && Number(x.id) === Number(actor.contractorId));
+    if (s) { out.contractors = full.contractors.slice(); out.contractors[i] = await mergeOwnContractor(s, full.contractors[i], ctx); }
   }
 
   // ---- 4.4 CHAT (chỉ được gửi/thu hồi tin của chính mình) ----
@@ -871,18 +936,20 @@ async function mergeDB(full, sub, actor, ctx) {
     (Array.isArray(sub.chats.groups) ? sub.chats.groups : []).forEach((g) => { if (g && g.created_by === me && Array.isArray(g.members) && !(full.chats.groups || []).some((x) => String(x.id) === String(g.id))) myGroups.add('g:' + g.id); });
     // Chỉ gửi được vào cuộc trò chuyện mình tham gia: tin riêng của mình, nhóm mình là thành viên, nhóm chung của Ban (chỉ cán bộ)
     const canPost = (t) => {
-      if (/^dm:[uc]:\d+\|[uc]:\d+$/.test(t)) return threadHasKey(t, me);
+      if (/^dm:[ucp]:\d+\|[ucp]:\d+$/.test(t)) return threadHasKey(t, me);
       if (t.startsWith('g:')) return myGroups.has(t);
       if (t.startsWith('grp:')) return actor.type === 'staff' && (isAdmin || Number(t.slice(4)) === bid);
       return false;
     };
     // Tin đã gửi không sửa được. Tin mới: phải là bản mã hóa (máy chủ không nhận chữ thường), trừ dòng thông báo của nhóm
-    const E = await e2eAll(), result = (full.chats.msgs || []).slice(), gone = full.chats.gone || {};
+    const E = await e2eAll(), result = (full.chats.msgs || []).slice(), gone = full.chats.gone || {}, sysIds = new Map();
     for (const s of subMsgById.values()) {
-      if (s.from !== me || fullMsgById.has(String(s.id)) || (gone[s.id] && gone[s.id][1] === me) || !canPost(String(s.tid))) continue;
+      const had = fullMsgById.get(String(s.id));
+      if (s.from === me && had && had.from !== me && canPost(String(s.tid))) { (ctx.dup = ctx.dup || []).push(Number(s.id)); continue; } // mã tin đã bị người khác dùng: báo để trình duyệt gửi lại bằng mã mới
+      if (s.from !== me || had || (gone[s.id] && gone[s.id].slice(1).includes(me)) || !canPost(String(s.tid))) continue;
       const id = Number(s.id); if (!Number.isSafeInteger(id) || id <= 0 || id >= ctx.idMax) continue;
       const base = { id, tid: String(s.tid), from: me, by: String(s.by || '').slice(0, 120), ts: Math.min(Number(s.ts) || Date.now(), Date.now() + 60000) };
-      if (s.sys) { result.push(Object.assign(base, { text: String(s.text || '').slice(0, 1000), sys: true })); continue; }
+      if (s.sys) { const l = sysIds.get(base.tid) || []; l.push(base); sysIds.set(base.tid, l); continue; } // dòng thông báo nhóm: máy chủ tự ghi theo thay đổi thật ở dưới, không nhận nội dung gửi lên
       const c = cleanCipher(s);
       if (!c) { ctx.oldPage = true; continue; }
       if (s.reply && Number.isSafeInteger(Number(s.reply))) base.reply = Number(s.reply);
@@ -907,10 +974,11 @@ async function mergeDB(full, sub, actor, ctx) {
       if (sub.chats[f] && sub.chats[f][me] !== undefined && typeof sub.chats[f][me] === 'object') out.chats[f][me] = sub.chats[f][me];
     }
     // Nhóm: người lập nhóm đổi tên / thêm bớt thành viên / xóa nhóm; thành viên chỉ tự rời nhóm
-    const okMembers = (a) => [...new Set((Array.isArray(a) ? a : []).map(String).filter((k) => /^[uc]:\d+$/.test(k)))].slice(0, 500);
+    const okMembers = (a) => [...new Set((Array.isArray(a) ? a : []).map(String).filter((k) => /^[ucp]:\d+$/.test(k)))].slice(0, 500);
     const subGroups = new Map((Array.isArray(sub.chats.groups) ? sub.chats.groups : []).filter((g) => g && g.id != null).map((g) => [String(g.id), g]));
     const goneTids = new Set();
     out.chats.groups = [];
+    const sysSay = (g, act, more) => { const b = (sysIds.get('g:' + g.id) || []).shift(); if (b) result.push(Object.assign(b, { sys: true, act, text: 'Thông tin nhóm đã thay đổi' }, more)); };
     for (const g of clone(full.chats.groups || [])) {
       const q = subGroups.get(String(g.id)), mem = Array.isArray(g.members) ? g.members : [];
       subGroups.delete(String(g.id));
@@ -920,15 +988,18 @@ async function mergeDB(full, sub, actor, ctx) {
       }
       if (g.created_by === me && (Number(q._v) || 0) >= (Number(g._v) || 0)) {
         const members = okMembers(q.members), name = String(q.name || g.name || '').slice(0, 80);
+        if (name !== g.name) sysSay(g, 'name', { nm: name });
+        const add = members.filter((k) => !mem.includes(k)), del = mem.filter((k) => !members.includes(k)); if (add.length) sysSay(g, 'add', { ks: add }); if (del.length) sysSay(g, 'del', { ks: del });
         if (name !== g.name || JSON.stringify(members) !== JSON.stringify(mem)) { g.name = name; g.members = members; g._v = ctx.seq; }
-      } else if (mem.includes(me) && Array.isArray(q.members) && !q.members.includes(me)) { g.members = mem.filter((k) => k !== me); g._v = ctx.seq; }
+      } else if (mem.includes(me) && Array.isArray(q.members) && !q.members.includes(me)) { sysSay(g, 'left', {}); g.members = mem.filter((k) => k !== me); g._v = ctx.seq; }
       if (g._v == null) g._v = ctx.seq;
       if (g.members && !g.members.length) { goneTids.add('g:' + g.id); continue; }
       out.chats.groups.push(g);
     }
     for (const g of subGroups.values()) {
       if (g._v != null || g.created_by !== me || !Number.isSafeInteger(Number(g.id)) || Number(g.id) >= ctx.idMax) continue;
-      out.chats.groups.push({ id: g.id, name: String(g.name || '').slice(0, 80), members: okMembers([me].concat(g.members || [])), created_by: me, created_at: Number(g.created_at) || Date.now(), _v: ctx.seq });
+      const ng = { id: g.id, name: String(g.name || '').slice(0, 80), members: okMembers([me].concat(g.members || [])), created_by: me, created_at: Number(g.created_at) || Date.now(), _v: ctx.seq };
+      out.chats.groups.push(ng); sysSay(ng, 'new', { nm: ng.name, ks: ng.members.filter((k) => k !== me) });
     }
     if (goneTids.size) out.chats.msgs = out.chats.msgs.filter((m) => !goneTids.has(String(m.tid)));
   }
@@ -1020,24 +1091,30 @@ app.post('/api/login', smallJson, h(async (req, res) => {
   if (!gate) return res.status(429).json(TOO_MANY);
   const db = await loadDB();
   const wantCtr = tab === 'contractor';
-  const u0 = db.users.find((x) => lc(x.username) === uname), c0 = db.contractors.find((x) => lc(x.username) === uname);
-  const acc = uname ? (wantCtr ? (c0 || u0) : (u0 || c0)) : null;
-  // Luôn so đúng 1 lần mật khẩu, câu báo lỗi như nhau → không dò được tên đăng nhập nào có thật
-  const good = await bcrypt.compare(String(password || '').slice(0, 200), String((acc && acc.password) || DUMMY_HASH));
-  if (!acc || !good) return res.status(401).json({ error: 'bad', message: wantCtr ? 'Tên đăng nhập hoặc mật khẩu Nhà thầu không đúng.' : 'Tên đăng nhập hoặc mật khẩu không đúng.' });
+  // Nhà thầu: tài khoản tổng hoặc tài khoản cá nhân thuộc tài khoản tổng
+  const u0 = db.users.find((x) => lc(x.username) === uname), c0 = db.contractors.find((x) => lc(x.username) === uname), us = u0 ? [{ a: u0 }] : [];
+  const cs = c0 ? [{ a: c0, c: c0 }] : db.contractors.flatMap((c) => (c.people || []).filter((p) => p && p.password && lc(p.username) === uname).map((p) => ({ a: p, c, p }))).slice(0, 5);
+  const list = !uname ? [] : wantCtr ? (cs.length ? cs : us) : (us.length ? us : cs);
+  // Luôn so mật khẩu ít nhất 1 lần, câu báo lỗi như nhau → không dò được tên đăng nhập nào có thật
+  let hit = null;
+  for (const x of list.length ? list : [{}]) if (await bcrypt.compare(String(password || '').slice(0, 200), String((x.a && x.a.password) || DUMMY_HASH)) && x.a) { hit = x; break; }
+  if (!hit) return res.status(401).json({ error: 'bad', message: wantCtr ? 'Tên đăng nhập hoặc mật khẩu Nhà thầu không đúng. Nếu tài khoản cá nhân chưa có mật khẩu, hãy nhờ tài khoản tổng hoặc Hành chính đặt giúp.' : 'Tên đăng nhập hoặc mật khẩu không đúng.' });
   gate.ok();
-  if (acc !== (wantCtr ? c0 : u0)) { // đúng mật khẩu nhưng chọn nhầm tab
-    return res.status(401).json(wantCtr ? { error: 'staff_tab', message: 'Đây là tài khoản nội bộ Ban QLDA. Vui lòng chuyển sang tab "Nhân sự Ban".' } : { error: 'ctr_tab', message: 'Đây là tài khoản Nhà thầu độc lập. Vui lòng chuyển sang tab "Nhà thầu (Độc lập)".' });
+  const acc = hit.a, person = hit.p || null;
+  if (!!hit.c !== wantCtr) { // đúng mật khẩu nhưng chọn nhầm tab
+    return res.status(401).json(wantCtr ? { error: 'staff_tab', message: 'Đây là tài khoản nội bộ Ban QLDA. Vui lòng chuyển sang tab "Nhân sự Ban".' } : { error: 'ctr_tab', message: 'Đây là tài khoản Nhà thầu. Vui lòng chuyển sang tab "Nhà thầu".' });
   }
-  if (acc.status === 'locked') return res.status(403).json({ error: 'locked', message: wantCtr ? 'Tài khoản tổng của Nhà thầu này đang bị tạm khóa.' : 'Tài khoản đang bị tạm khóa.' });
+  if ((hit.c || acc).status === 'locked') return res.status(403).json({ error: 'locked', message: wantCtr ? 'Tài khoản tổng của Nhà thầu này đang bị tạm khóa.' : 'Tài khoản đang bị tạm khóa.' });
+  if (person && !personOn(person)) return res.status(403).json(person.status === 'pending' ? { error: 'pending', message: 'Tài khoản cá nhân đang chờ Hành chính phê duyệt.' } : { error: 'locked', message: 'Tài khoản cá nhân đang bị tạm khóa.' });
   const mc = isEasyPw(password, acc.username), sg = mc ? '' : (acc.pw_new ? 'new' : (pwDue(acc) ? 'old' : '')), days = acc.pw_at ? Math.floor((Date.now() - acc.pw_at) / 864e5) : 0, pv = pwMark(acc.password);
   if (wantCtr) {
-    const c = acc;
-    if (boardId != null && boardId !== '' && Number(c.board_id) !== Number(boardId)) return res.status(403).json({ error: 'board', message: `Tài khoản "@${c.username}" không thuộc Ban QLDA đã chọn.` });
-    await newSession(req, res, { type: 'contractor', contractorId: c.id, boardId: Number(c.board_id), actorId: null, pv, mc });
-    await presTouch({ type: 'contractor', contractorId: c.id }, true);
+    const c = hit.c, actor = { type: 'contractor', contractorId: c.id, boardId: Number(c.board_id), actorId: person ? Number(person.id) : null, pv, mc };
+    if (boardId != null && boardId !== '' && Number(c.board_id) !== Number(boardId)) return res.status(403).json({ error: 'board', message: `Tài khoản "@${acc.username}" không thuộc Ban QLDA đã chọn.` });
+    await newSession(req, res, actor);
+    await presTouch(actor, true);
+    if (person) await withLock(async () => { const d = await loadDB(), p = accOf(d, actor); if (p) { p.last_at = vnTime(); await saveDB(d); } });
     const cb = db.boards.find((b) => Number(b.id) === Number(c.board_id));
-    return res.json({ ok: true, e2e: (await e2eAll())['c:' + c.id] || null, needActor: true, mustChange: mc, suggestChange: sg, pwDays: days, epoch: db.epoch, contractor: stripPwUser(c), board: cb ? { id: cb.id, name: cb.name } : null });
+    return res.json({ ok: true, e2e: (await e2eAll())[actorKey(actor)] || null, mustChange: mc, suggestChange: sg, pwDays: days, epoch: db.epoch, contractor: ctrFor(c, actor.actorId), person: person ? stripPerson(person) : null, board: cb ? { id: cb.id, name: cb.name } : null });
   }
   const u = acc;
   const freeBoard = u.role === 'admin_sub' && !(Number(u.board_id) > 0); // Admin phụ chưa gán Ban: chọn Ban sau khi đăng nhập
@@ -1046,7 +1123,7 @@ app.post('/api/login', smallJson, h(async (req, res) => {
   const boardScope = u.role === 'admin' ? (Number(boardId) || Number((db.boards[0] || {}).id) || null) : (freeBoard ? (Number(boardId) || null) : Number(u.board_id));
   await newSession(req, res, { type: 'staff', userId: u.id, role: u.role, boardId: boardScope, pv, mc });
   await presTouch({ type: 'staff', userId: u.id }, true);
-  return res.json({ ok: true, e2e: (await e2eAll())['u:' + u.id] || null, needActor: false, mustChange: mc, suggestChange: sg, pwDays: days, user: stripPwUser(u) });
+  return res.json({ ok: true, e2e: (await e2eAll())['u:' + u.id] || null, mustChange: mc, suggestChange: sg, pwDays: days, user: stripPwUser(u) });
 }));
 
 // --- Đổi Ban làm việc của phiên: Admin chính, hoặc Admin phụ chưa được gán Ban ---
@@ -1060,24 +1137,6 @@ app.post('/api/board-scope', needAuth, smallJson, h(async (req, res) => {
   if (!(u.role === 'admin' || (u.role === 'admin_sub' && !(Number(u.board_id) > 0)))) return res.status(403).json({ error: 'forbidden', message: 'Tài khoản chỉ làm việc trong Ban được gán.' });
   await store.setSession(sidOf(req), sessOf(Object.assign({}, actor, { role: u.role, boardId: Number(bd.id) })), Date.now() + SESSION_TTL_MS);
   return res.json({ ok: true, boardId: Number(bd.id) });
-}));
-
-// --- Nhà thầu chọn "ai là người đăng nhập" ---
-app.post('/api/contractor-actor', needAuth, smallJson, h(async (req, res) => {
-  const actor = req.actor;
-  if (actor.type !== 'contractor') return res.status(403).json({ error: 'forbidden' });
-  const db = await loadDB();
-  const c = db.contractors.find((x) => Number(x.id) === Number(actor.contractorId));
-  if (!c) return res.status(404).json({ error: 'notfound' });
-  const personId = Number(req.body && req.body.personId) || null; // 0 / trống = đại diện mặc định của tài khoản tổng
-  if (personId) {
-    const p = (c.people || []).find((x) => Number(x.id) === personId);
-    if (!p || (p.status && p.status !== 'active')) return res.status(403).json({ error: 'person', message: 'Người đăng ký không tồn tại, đang chờ duyệt hoặc đang bị khóa.' });
-  }
-  actor.actorId = personId;
-  await store.setSession(sidOf(req), sessOf(actor), Date.now() + SESSION_TTL_MS);
-  await presTouch(actor, true);
-  res.json({ ok: true });
 }));
 
 app.get('/api/me', h(async (req, res) => {
@@ -1123,11 +1182,11 @@ app.post('/api/prefs', needAuth, midJson, h(async (req, res) => {
 // --- Kiểm tra tên đăng nhập còn trống (Admin / Hành chính tạo tài khoản: so trên toàn hệ thống, kể cả tài khoản ẩn) ---
 app.get('/api/username-free', needAuth, h(async (req, res) => {
   const actor = req.actor;
-  if (actor.type !== 'staff' || !['admin', 'admin_sub', 'admin_office'].includes(actor.role)) return res.status(403).json({ error: 'forbidden' });
+  if (actor.type === 'staff' ? !['admin', 'admin_sub', 'admin_office'].includes(actor.role) : !!actor.actorId) return res.status(403).json({ error: 'forbidden' });
   const k = lc(req.query.u);
   if (!k) return res.json({ free: false });
   const db = await loadDB();
-  res.json({ free: !db.users.some((x) => lc(x.username) === k) && !db.contractors.some((x) => lc(x.username) === k) });
+  res.json({ free: !db.users.some((x) => lc(x.username) === k) && !db.contractors.some((x) => lc(x.username) === k || (x.people || []).some((p) => p && lc(p.username) === k)) });
 }));
 
 // --- Đọc dữ liệu đã lọc theo người ---
@@ -1136,7 +1195,7 @@ app.get('/api/db', needAuth, h(async (req, res) => {
     const db = await loadDB();
     const row = await store.getKV(DB_KEY);
     const f = filterDB(db, req.actor);
-    f.nextId = await reserveIds(db, ID_BLOCK); f.chats.keys = await pubKeys(db, req.actor);
+    f.nextId = await reserveIds(db, ID_BLOCK); f.chats.keys = await pubKeys(db, req.actor); f.chats.pwNew = ownPw(db, req.actor);
     return { db: f, updated_at: row ? row.updated_at : null };
   });
   res.json(out);
@@ -1156,13 +1215,39 @@ app.post('/api/save', needAuth, jsonBody, h(async (req, res) => {
     const updated_at = await saveDB(merged);
     await dropChatFiles(chatFilesOf(full), merged); // xóa nhóm → xóa cả ảnh
     const f = filterDB(merged, req.actor);
-    f.nextId = await reserveIds(merged, ID_BLOCK); f.chats.keys = await pubKeys(merged, req.actor);
-    return { ok: true, db: f, updated_at, conflicts: ctx.conflicts || 0 };
+    f.nextId = await reserveIds(merged, ID_BLOCK); f.chats.keys = await pubKeys(merged, req.actor); f.chats.pwNew = ownPw(merged, req.actor);
+    return { ok: true, db: f, updated_at, conflicts: ctx.conflicts || 0, dup: ctx.dup };
   });
   if (out && out.old === 2) return res.status(409).json({ error: 'e2e_key', message: 'Khóa tin nhắn của tài khoản đã đổi ở thiết bị khác. Vui lòng đăng xuất rồi đăng nhập lại.' });
   if (out && out.old) return res.status(409).json({ error: 'old_page', message: 'Trang đang mở là bản cũ, chưa mã hóa được tin nhắn. Hãy nhấn Ctrl + F5 để tải bản mới.' });
   if (!out) return res.status(409).json({ error: 'restored', message: 'Dữ liệu vừa được Admin khôi phục. Trang sẽ tải lại.' });
   res.json(out);
+}));
+
+// --- Tài khoản tổng Nhà thầu phân lại cá nhân phụ trách Hồ sơ (personId rỗng = chỉ tài khoản tổng xem) ---
+app.post('/api/record-person', needAuth, smallJson, h(async (req, res) => {
+  const a = req.actor, b = req.body || {};
+  if (a.type !== 'contractor' || a.actorId) return res.status(403).json({ error: 'forbidden', message: 'Chỉ tài khoản tổng được phân lại người phụ trách.' });
+  const r = await withLock(async () => {
+    const db = await loadDB();
+    const c = db.contractors.find((x) => Number(x.id) === Number(a.contractorId));
+    const rec = c && db.records.find((x) => x && Number(x.id) === Number(b.id));
+    if (!rec || !canWriteRecord(rec, a, false, c.company || c.name)) return { code: 404, body: { error: 'notfound', message: 'Không tìm thấy Hồ sơ.' } };
+    const people = c.people || [], to = b.personId ? people.find((p) => p && Number(p.id) === Number(b.personId)) : null;
+    if (b.personId && !(to && to.status === 'active')) return { code: 400, body: { error: 'person', message: 'Người này chưa hoạt động hoặc đã bị xóa.' } };
+    const old = people.find((p) => p && Number(p.id) === Number(rec.person_id)), nid = to ? Number(to.id) : null;
+    if ((Number(rec.person_id) || null) !== nid || (rec.person_id && !old)) {
+      const id = await reserveIds(db, 2), nm = (p) => (p ? `${p.name} [@${p.username}]` : 'Tài khoản tổng'), time = vnTime();
+      const text = `Phụ trách: ${nm(old)} → ${nm(to)}`;
+      rec.person_id = nid;
+      rec.history = (Array.isArray(rec.history) ? rec.history : []).concat([{ id, time, zone: (rec.history && rec.history.length && rec.history[rec.history.length - 1].zone) || 1, step: 'Phân lại phụ trách', actor: actorLabel(a), text }]);
+      db.seq = (Number(db.seq) || 0) + 1; rec._v = db.seq; rec._by = actorKey(a);
+      db.audit.unshift({ id: id + 1, time, board_id: rec.board_id, userName: actorLabel(a), mod: 'Giao nhận Hồ sơ', act: 'Phân lại phụ trách', detail: `${rec.doc_no} · ${text}`, restore: null, restored: false, hidden: false, _v: db.seq, _by: actorKey(a) });
+      await saveDB(db);
+    }
+    return { code: 200, body: { ok: true, person_id: rec.person_id || null, history: rec.history, _v: rec._v, _by: rec._by } };
+  });
+  res.status(r.code).json(r.body);
 }));
 
 // --- Đổi mật khẩu (kiểm mật khẩu cũ ở máy chủ). Đổi xong: mọi thiết bị khác đang đăng nhập tài khoản này bị đăng xuất ---
@@ -1174,9 +1259,7 @@ app.post('/api/change-password', smallJson, h(async (req, res) => {
   if (!gate) return res.status(429).json(TOO_MANY);
   const r = await withLock(async () => {
     const db = await loadDB();
-    const acc = actor.type === 'contractor'
-      ? db.contractors.find((c) => Number(c.id) === Number(actor.contractorId))
-      : db.users.find((u) => Number(u.id) === Number(actor.userId));
+    const acc = accOf(db, actor);
     if (!acc) return { code: 404, body: { error: 'notfound' } };
     if (!(await bcrypt.compare(String(oldp || '').slice(0, 200), String(acc.password || '')))) return { code: 400, body: { error: 'oldwrong', message: 'Mật khẩu hiện tại không đúng.' } };
     gate.ok();
@@ -1188,7 +1271,13 @@ app.post('/api/change-password', smallJson, h(async (req, res) => {
     if (mk && !e2eReset) {
       const w = cleanWrap(e2e && e2e.wrap);
       if (!w || String(e2e.kid) !== String(mk.kid)) return { code: 409, body: { error: 'old_page', message: 'Trang đang mở là bản cũ. Hãy nhấn Ctrl + F5 rồi đổi mật khẩu lại.' } };
-      mk.wrap = w;
+      const pv = (Array.isArray(e2e.prev) ? e2e.prev : []).slice(0, 5).map((p) => ({ kid: String((p && p.kid) || ''), wrap: cleanWrap(p && p.wrap) }));
+      if ((mk.prev || []).some((p) => !pv.some((q) => q.kid === p.kid && q.wrap))) return { code: 409, body: { error: 'old_page', message: 'Trang đang mở là bản cũ. Hãy nhấn Ctrl + F5 rồi đổi mật khẩu lại.' } };
+      const keepPrev = pv.filter((q) => q.wrap && (mk.prev || []).some((p) => p.kid === q.kid)), nx = e2e.next, nw = nx && cleanWrap(nx.wrap);
+      if (nx) { // khóa mới: ai biết mật khẩu cũ (người đặt mật khẩu ban đầu) cũng không đọc được tin về sau. Khóa cũ giữ tạm tới khi tin cũ được bọc lại xong
+        if (!nw || nx.kid === mk.kid || !(await okPub(nx.kid, nx.pub))) return { code: 400, body: { error: 'key', message: 'Khóa tin nhắn không hợp lệ.' } };
+        E[actorKey(actor)] = Object.assign({ kid: nx.kid, pub: nx.pub, wrap: nw, at: Date.now(), prev: [{ kid: mk.kid, wrap: w }].concat(keepPrev) }, mk.rst ? { rst: mk.rst } : {});
+      } else { mk.wrap = w; if (mk.prev) mk.prev = keepPrev; }
     }
     acc.password = await bcrypt.hash(np, 10); acc.pw_at = Date.now(); delete acc.pw_new; delete acc.pw_ask;
     await saveDB(db, mk && !e2eReset ? E : null);
@@ -1206,7 +1295,7 @@ async function e2eOwner(req, res) {
   const gate = loginGate(req, 'chg:' + actorKey(actor));
   if (!gate) { res.status(429).json(TOO_MANY); return null; }
   const db = await loadDB();
-  const acc = (actor.type === 'contractor' ? db.contractors : db.users).find((x) => Number(x.id) === Number(actor.type === 'contractor' ? actor.contractorId : actor.userId));
+  const acc = accOf(db, actor);
   if (!acc || !(await bcrypt.compare(String((req.body || {}).password || '').slice(0, 200), String(acc.password || '')))) { res.status(400).json({ error: 'pw', message: 'Mật khẩu không đúng.' }); return null; }
   gate.ok();
   return actorKey(actor);
@@ -1215,14 +1304,11 @@ app.post('/api/e2e/open', smallJson, h(async (req, res) => { const k = await e2e
 app.post('/api/e2e', smallJson, h(async (req, res) => {
   const k = await e2eOwner(req, res); if (!k) return;
   const { kid, pub, wrap, old } = req.body || {}, w = cleanWrap(wrap);
-  if (!/^[a-f0-9]{16}$/.test(String(kid)) || !isB64(pub, 100) || !w) return res.status(400).json({ error: 'key', message: 'Khóa tin nhắn không hợp lệ.' });
-  // Khóa công khai phải đúng là điểm P-256, mã khóa phải khớp
-  try { await crypto.webcrypto.subtle.importKey('raw', Buffer.from(pub, 'base64'), { name: 'ECDH', namedCurve: 'P-256' }, false, []); } catch (_) { return res.status(400).json({ error: 'key', message: 'Khóa tin nhắn không hợp lệ.' }); }
-  if (sha256(Buffer.from(pub, 'base64')).slice(0, 16) !== kid) return res.status(400).json({ error: 'key', message: 'Khóa tin nhắn không hợp lệ.' });
+  if (!w || !(await okPub(kid, pub))) return res.status(400).json({ error: 'key', message: 'Khóa tin nhắn không hợp lệ.' });
   const r = await withLock(async () => {
     const E = await e2eAll();
     if (E[k] && E[k].kid !== old) return { e2e: E[k] }; // thiết bị khác vừa tạo khóa trước → dùng khóa đó
-    E[k] = { kid, pub, wrap: w, at: Date.now() };
+    E[k] = Object.assign({ kid, pub, wrap: w, at: Date.now() }, E[k] ? { rst: Date.now() } : {}); // đang có khóa mà phải tạo lại = mật khẩu đã bị người khác đặt lại → báo cho người nhắn cùng
     const db = await loadDB();
     await store.setKV(E2E_KEY, JSON.stringify(E));
     if (await sealOld(db)) await saveDB(db);
@@ -1231,13 +1317,26 @@ app.post('/api/e2e', smallJson, h(async (req, res) => {
   res.json(r);
 }));
 // --- Mở khóa giúp người tham gia chưa có khóa lúc tin được gửi (trình duyệt của người đọc được tin làm việc này) ---
+// --- Sau khi đổi mật khẩu: bọc lại tin cũ của chính mình bằng khóa mới, xong thì xóa hẳn khóa cũ ---
+app.post('/api/chat/rekey', needAuth, midJson, h(async (req, res) => {
+  const me = actorKey(req.actor), items = Array.isArray(req.body && req.body.items) ? req.body.items.slice(0, 500) : [];
+  res.json(await withLock(async () => {
+    const db = await loadDB(), E = await e2eAll(), mk = E[me]; if (!mk) return { ok: false, done: true };
+    const by = new Map(db.chats.msgs.map((m) => [Number(m.id), m])), see = threadTest(db, req.actor); let c = 0;
+    for (const it of items) { const m = it && by.get(Number(it.id)); if (m && m.c && m.k[me] && m.k[me][0] !== mk.kid && okEnv(it.k) && it.k[0] === mk.kid && it.k[2]) { m.k[me] = it.k.slice(0, 3); c++; } }
+    const old = new Set((mk.prev || []).map((p) => p.kid)), done = !db.chats.msgs.some((m) => m.c && m.k[me] && old.has(m.k[me][0]) && see(String(m.tid))), drop = done && mk.prev;
+    if (drop) delete mk.prev;
+    if (c) await saveDB(db, drop ? E : null); else if (drop) await store.setKV(E2E_KEY, JSON.stringify(E));
+    return { ok: true, n: c, done };
+  }));
+}));
 app.post('/api/chat/keys', needAuth, midJson, h(async (req, res) => {
   const me = actorKey(req.actor), items = Array.isArray(req.body && req.body.items) ? req.body.items.slice(0, 500) : [];
   const n = await withLock(async () => {
-    const db = await loadDB(), E = await e2eAll(), by = new Map(db.chats.msgs.map((m) => [Number(m.id), m])); let c = 0;
+    const db = await loadDB(), E = await e2eAll(), by = new Map(db.chats.msgs.map((m) => [Number(m.id), m])), see = threadTest(db, req.actor); let c = 0;
     for (const it of items) {
       const m = it && by.get(Number(it.id));
-      if (!m || !m.c || !m.k[me] || !it.k || typeof it.k !== 'object') continue;
+      if (!m || !m.c || !m.k[me] || !see(String(m.tid)) || !it.k || typeof it.k !== 'object') continue;
       for (const w of m.to) if (!m.k[w] && E[w] && okEnv(it.k[w]) && it.k[w][0] === E[w].kid && it.k[w][2]) { m.k[w] = it.k[w].slice(0, 3); c++; }
     }
     if (c) await saveDB(db);
@@ -1268,13 +1367,13 @@ app.get('/api/chat/file/:key/:n?', needAuth, h(async (req, res) => {
   const none = () => res.status(404).json({ error: 'notfound', message: 'Không tìm thấy file.' });
   const k = String(req.params.key), me = actorKey(req.actor);
   if (!CHAT_FILE.test(k) || (req.params.n != null && !/^[1-9]\d{0,5}$/.test(req.params.n))) return none();
-  const m = (await loadDB()).chats.msgs.find((x) => x && x.f && x.f.includes(k));
-  if (!m || !m.to.includes(me)) return none();
+  const db = await loadDB(), m = db.chats.msgs.find((x) => x && x.f && x.f.includes(k));
+  if (!m || !m.to.includes(me) || !threadTest(db, req.actor)(String(m.tid))) return none(); // đã rời / bị đưa ra khỏi nhóm: không tải được nữa
   const row = await store.getFile(req.params.n ? k + '.' + req.params.n : k); if (!row || !row.data) return none();
   res.set({ 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment', 'Cache-Control': 'private, no-store' }).send(row.data);
 }));
-// --- Xóa tin nhắn: xóa hẳn với mọi người, không giữ bản sao ---
-//     gid: cả nhóm (người lập) · ids: tin của chính mình · tid: cả cuộc trò chuyện riêng (một trong hai người)
+// --- Xóa / thu hồi tin nhắn: nội dung mất hẳn với mọi người, không giữ bản sao ---
+//     gid: cả nhóm (người lập) · ids: thu hồi tin của chính mình · tid: cả cuộc trò chuyện riêng (một trong hai người)
 app.post('/api/chat/delete', needAuth, midJson, h(async (req, res) => {
   const me = actorKey(req.actor), b = req.body || {};
   const ids = new Set((Array.isArray(b.ids) ? b.ids : []).slice(0, 2000).map(Number)), tid = String(b.tid || '');
@@ -1288,9 +1387,9 @@ app.post('/api/chat/delete', needAuth, midJson, h(async (req, res) => {
       await saveDB(db); await dropChatFiles(had, db);
       return n;
     }
-    const c = chatDrop(db, (m) => (tid ? m.tid === tid : m.from === me && !m.sys && ids.has(Number(m.id))));
+    const c = tid ? chatDrop(db, (m) => m.tid === tid) : chatRecall(db, me, ids);
     // Tin vừa bấm gửi rồi xóa ngay, chưa kịp tới máy chủ → nhớ mã để không nhận nữa
-    if (!tid) { const have = new Set(db.chats.msgs.map((m) => Number(m.id))); ids.forEach((id) => { if (Number.isSafeInteger(id) && id > 0 && !have.has(id)) db.chats.gone[id] = [Date.now(), me]; }); }
+    if (!tid) { const have = new Set(db.chats.msgs.map((m) => Number(m.id))); ids.forEach((id) => { if (!Number.isSafeInteger(id) || id <= 0 || have.has(id)) return; const g = db.chats.gone[id]; if (!g) db.chats.gone[id] = [Date.now(), me]; else if (!g.slice(1).includes(me)) g.push(me); }); } // không ghi đè dấu của người khác
     if (tid) for (const f of ['reads', 'hidden']) for (const o of Object.values(db.chats[f] || {})) if (o) delete o[tid];
     await saveDB(db); await dropChatFiles(had, db);
     return c;
@@ -1304,7 +1403,7 @@ app.post('/api/pw-later', needAuth, smallJson, h(async (req, res) => {
   const a = req.actor;
   await withLock(async () => {
     const db = await loadDB();
-    const acc = a.type === 'contractor' ? db.contractors.find((c) => Number(c.id) === Number(a.contractorId)) : db.users.find((u) => Number(u.id) === Number(a.userId));
+    const acc = accOf(db, a);
     if (acc && pwDue(acc)) { acc.pw_ask = Date.now(); await saveDB(db); }
   });
   res.json({ ok: true });
@@ -1323,7 +1422,7 @@ function canReadFile(a, refs) {
   const bid = bidOf(a);
   if (a.type === 'staff') return refs.length ? refs.some((d) => d.board === bid) : canPutFiles(a);
   const me = IDX.acct.get(actorKey(a));
-  return !!me && refs.some((d) => d.board === bid && !d.internal && d.contractor === me.company);
+  return !!me && refs.some((d) => d.board === bid && !d.internal && d.contractor === me.company && (!a.actorId || IDX.own.get(d.rec) === Number(a.actorId)));
 }
 // Ghi đè / xóa: file chưa gắn tài liệu nào, hoặc mọi tài liệu chứa file đều thuộc Ban mình
 const canChangeFile = (a, refs) => canPutFiles(a) && (isAdminActor(a) || refs.every((d) => d.board === bidOf(a)));
@@ -1522,6 +1621,11 @@ function bkBuild(cur, old, actor) {
     u.password = c.password;
     ['pw_new', 'pw_at', 'pw_ask'].forEach((k) => { if (c[k] !== undefined) u[k] = c[k]; else delete u[k]; });
     if (c.status === 'locked') u.status = 'locked';
+    for (const p of Array.isArray(u.people) ? u.people : []) { // tài khoản cá nhân của Nhà thầu: cũng giữ mật khẩu, trạng thái khóa hiện tại
+      const q = p && personOf(c, p.id); if (!q) continue;
+      ['password', 'pw_new', 'pw_at', 'pw_ask'].forEach((k) => { if (q[k] !== undefined) p[k] = q[k]; else delete p[k]; });
+      if (q.status === 'locked') p.status = 'locked';
+    }
   }
   const me = cur.users.find((u) => Number(u.id) === Number(actor.userId));
   const mine = nd.users.find((u) => lc(u.username) === lc(me.username));
@@ -1741,6 +1845,7 @@ function ensureAdmins(db) {
     if (ensureAdmins(db)) { dirty = true; console.log('Đã tạo / khôi phục tài khoản Admin chính (admin).'); }
     if (await hashPlainPasswords(db)) { dirty = true; console.log('Đã băm các mật khẩu để trần trong dữ liệu hiện có.'); }
     for (const u of [...db.users, ...db.contractors]) if (u && !u.pw_at) { u.pw_at = Date.now(); dirty = true; } // tài khoản có sẵn: tính 60 ngày từ lúc nâng cấp
+    if (!db.rec_owner_v1) { db.rec_owner_v1 = 1; dirty = true; } // người nộp của Hồ sơ cũ (normDB đã điền)
     if (!db.e2e_at) { db.e2e_at = Date.now(); dirty = true; }
     if (await sealOld(db)) dirty = true;
     if (dirty) await saveDB(db);
