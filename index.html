@@ -8242,11 +8242,18 @@ select:not(.board-sel):not([multiple]):not([size]) { -webkit-appearance: none; a
     return h && h.step === 'HC tiếp nhận' ? { by: h.actor, time: h.time } : null;
   };
   const canReceive = (r) => { const back = r.stage === 'returned' || r.stage === 'done'; return !recvOf(r) && r.stage !== 'hc_pending' && (isContractor() ? back : (!back && isWaitingMe(r))); };
+  // Chỉ hỏi "đã nhận" trong lượt Nhà thầu bổ sung 1 phần: Nhà thầu nhận phần bị trả, bộ phận nhận phần vừa nộp bổ sung
+  const partSupp = (r) => {
+    if (!r.ret || !r.ret.part) return false;
+    if (r.stage === 'returned') return true;
+    const h = (r.history || []).filter(x => x.stage && !x.meta && x.step !== 'HC tiếp nhận').pop();
+    return !!h && h.step === 'Nhà thầu nộp lại';
+  };
   const recvBar = (r) => {
-    if (r.stage === 'hc_pending' || (['returned', 'done'].includes(r.stage) && recScope(r) === 'internal')) return '';
+    if (!partSupp(r)) return '';
     const v = recvOf(r), done = r.stage === 'done', who = r.stage === 'returned' || done ? 'Nhà thầu' : (r.dept || stageMeta(r.stage).label);
     if (v) return `<section class="recv-bar ok"><span>✓ <b>${esc(who)}</b> ${done ? 'đã nhận kết quả' : 'đã nhận Hồ sơ'}</span><small>${esc(anonActor(v.by))} · ${esc(v.time)}</small></section>`;
-    if (canReceive(r)) return `<section class="recv-bar"><span>${done ? 'Bạn đã nhận được kết quả chưa?' : 'Bạn đã nhận được Hồ sơ này chưa?'}</span><button type="button" class="btn sm good" id="recRecvBtn">✓ Xác nhận đã nhận</button></section>`;
+    if (canReceive(r) || (r.stage === 'hc_pending' && !isContractor() && isWaitingMe(r))) return `<section class="recv-bar"><span>${done ? 'Bạn đã nhận được kết quả chưa?' : 'Bạn đã nhận được Hồ sơ này chưa?'}</span><button type="button" class="btn sm good" id="recRecvBtn">✓ Xác nhận đã nhận</button></section>`;
     return done ? '' : `<section class="recv-bar wait"><span><b>${esc(who)}</b> chưa xác nhận đã nhận Hồ sơ</span></section>`;
   };
   function openAssignPerson(recId, after) {
@@ -17177,7 +17184,8 @@ select:not(.board-sel):not([multiple]):not([size]) { -webkit-appearance: none; a
       // Lưu biểu mẫu (tạo mới hoặc cập nhật có đánh dấu chỉnh sửa)
       if ($('#recBackBtn')) $('#recBackBtn').onclick = () => mo.back.fn();
       if ($('#recRecvBtn')) $('#recRecvBtn').onclick = async (e) => {
-        const b = e.currentTarget; b.disabled = true;
+        const b = e.currentTarget, hcB = rec.stage === 'hc_pending' && $('[data-wf="hc_receive"]'); if (hcB) { hcB.click(); return; } // Hành chính: đã nhận = tiếp nhận
+        b.disabled = true;
         try { await recCall('/api/record-received', rec, {}); toast(`${rec.doc_no}: Đã nhận Hồ sơ`); if ($('#recForm') && !$('#modal').classList.contains('hidden')) { syncDraftFromForm(); renderModalBody(); } route(); }
         catch (err) { b.disabled = false; toast('Chưa xác nhận được: ' + err.message, 1); }
       };
