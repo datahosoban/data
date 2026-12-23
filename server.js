@@ -583,6 +583,18 @@ function mergeHistory(oldH, newH, label) {
   const add = (Array.isArray(newH) ? newH : []).filter((h) => h && typeof h === 'object' && h.id != null && !ids.has(String(h.id))).slice(0, 30);
   return old.concat(add.map((h) => Object.assign({}, h, { actor: label || h.actor })));
 }
+// Bộ phận đã yêu cầu trả Hồ sơ: máy chủ tự ghi theo khâu đang giữ lúc trả (không tin bản gửi lên). Nhà thầu nộp lại được chọn về đúng khâu này.
+// Trả từ Hành chính thì không ghi: nộp lại luôn về Hành chính
+// Kèm dấu "Đã nhận Hồ sơ" (recv): chỉ máy chủ ghi; Hồ sơ sang khâu khác thì xóa để bên nhận mới xác nhận lại
+function setRetFrom(m, r, actor) {
+  const rv = m.stage === r.stage ? r.recv : (r.stage === 'hc_pending' && m.stage === 'hc_received' ? { by: actorLabel(actor), time: vnTime() } : null);
+  if (rv) m.recv = clone(rv); else delete m.recv;
+  if (m.stage !== 'returned') return m;
+  const ok = STAGE_HOLDERS[r.stage] && STAGE_HOLDERS[r.stage].length && !r.stage.startsWith('hc_');
+  const from = r.stage === 'returned' ? (r.ret && r.ret.from) || null : (ok ? { stage: r.stage, dept: r.dept || '', holder: r.holder || '' } : null);
+  if (from || m.ret) { m.ret = Object.assign({}, m.ret); if (from) m.ret.from = clone(from); else delete m.ret.from; }
+  return m;
+}
 // Bản Hồ sơ được nhận khi người KHÔNG phải Admin chính sửa; null = không có quyền → giữ bản trên máy chủ
 function allowedRecord(s, r, actor, company) {
   const label = actorLabel(actor);
@@ -591,6 +603,7 @@ function allowedRecord(s, r, actor, company) {
     const m = clone(r);
     CTR_REC_FIELDS.forEach((k) => { if (s[k] !== undefined) m[k] = clone(s[k]); });
     if (s.stage === 'hc_pending') { m.stage = 'hc_pending'; m.dept = 'Bộ phận Hành chính'; if (s.holder) m.holder = String(s.holder).slice(0, 120); }
+    else { const f = r.ret && r.ret.from; if (f && s.stage === f.stage) { m.stage = f.stage; m.dept = f.dept; m.holder = f.holder; } } // nộp thẳng bộ phận đã yêu cầu trả
     m.contractor = company;
     m.history = mergeHistory(r.history, s.history, label);
     return m;
@@ -622,6 +635,7 @@ function newRecordClean(m, actor) {
     m.stage = 'hc_pending'; m.dept = 'Bộ phận Hành chính'; m.completed_at = ''; m.passed_qs = false; m.qsPost = null;
   }
   if (!hc) m.urgent = false;
+  delete m.ret; delete m.recv;
   m.history = mergeHistory([], m.history, actorLabel(actor));
   return m;
 }
@@ -814,11 +828,11 @@ async function mergeDB(full, sub, actor, ctx) {
       noRevive: !isAdmin,
       ignore: ['person_id'],
       onUpdate: (s, r) => {
-        if (!isAdmin) return allowedRecord(s, r, actor, company);
+        if (!isAdmin) { const m = allowedRecord(s, r, actor, company); return m && setRetFrom(m, r, actor); }
         const merged = clone(s);
         merged.person_id = r.person_id || null;
         merged.board_id = r.board_id; // không "đẩy" Hồ sơ sang Ban khác
-        return merged;
+        return setRetFrom(merged, r, actor);
       },
       onNew: (s) => {
         const cand = clone(s);
@@ -1246,6 +1260,31 @@ app.post('/api/record-person', needAuth, smallJson, h(async (req, res) => {
       await saveDB(db);
     }
     return { code: 200, body: { ok: true, person_id: rec.person_id || null, history: rec.history, _v: rec._v, _by: rec._by } };
+  });
+  res.status(r.code).json(r.body);
+}));
+
+// --- Bên đang giữ xác nhận đã nhận Hồ sơ: bộ phận ở khâu đó, hoặc Nhà thầu khi được trả lại / trả kết quả ---
+app.post('/api/record-received', needAuth, smallJson, h(async (req, res) => {
+  const a = req.actor, id = Number((req.body || {}).id), isAdmin = a.type === 'staff' && a.role === 'admin';
+  const r = await withLock(async () => {
+    const db = await loadDB();
+    const c = a.type === 'contractor' ? db.contractors.find((x) => Number(x.id) === Number(a.contractorId)) : null;
+    const rec = db.records.find((x) => x && Number(x.id) === id);
+    if (!rec || (a.type === 'contractor' && !c) || !canWriteRecord(rec, a, isAdmin, c && (c.company || c.name))) return { code: 404, body: { error: 'notfound', message: 'Không tìm thấy Hồ sơ.' } };
+    const back = rec.stage === 'returned' || rec.stage === 'done';
+    const may = a.type === 'contractor' ? back : (!back && rec.stage !== 'hc_pending' && (isAdmin || holdsStage(a.role, rec.stage)));
+    if (!may) return { code: 403, body: { error: 'forbidden', message: 'Hồ sơ không ở chỗ bạn nên không xác nhận được.' } };
+    if (!rec.recv) {
+      const hid = await reserveIds(db, 2), time = vnTime(), by = actorLabel(a), hs = Array.isArray(rec.history) ? rec.history : [];
+      const text = rec.stage === 'done' ? 'Nhà thầu xác nhận đã nhận kết quả' : `${rec.stage === 'returned' ? 'Nhà thầu' : rec.dept || 'Bộ phận'} xác nhận đã nhận Hồ sơ`;
+      rec.recv = { by, time };
+      rec.history = hs.concat([{ id: hid, time, zone: (hs.length && hs[hs.length - 1].zone) || 1, step: 'Đã nhận Hồ sơ', actor: by, text }]);
+      db.seq = (Number(db.seq) || 0) + 1; rec._v = db.seq; rec._by = actorKey(a);
+      db.audit.unshift({ id: hid + 1, time, board_id: rec.board_id, userName: by, mod: 'Giao nhận Hồ sơ', act: 'Đã nhận Hồ sơ', detail: `${rec.doc_no} · ${text}`, restore: null, restored: false, hidden: isAdmin, _v: db.seq, _by: actorKey(a) });
+      await saveDB(db);
+    }
+    return { code: 200, body: { ok: true, recv: rec.recv, history: rec.history, _v: rec._v, _by: rec._by } };
   });
   res.status(r.code).json(r.body);
 }));
