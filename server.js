@@ -592,6 +592,7 @@ function setRetFrom(m, r, actor) {
   if (m.stage !== 'returned') return m;
   const ok = STAGE_HOLDERS[r.stage] && STAGE_HOLDERS[r.stage].length && !r.stage.startsWith('hc_');
   const from = r.stage === 'returned' ? (r.ret && r.ret.from) || null : (ok ? { stage: r.stage, dept: r.dept || '', holder: r.holder || '' } : null);
+  if (m.ret && typeof m.ret === 'object' && m.ret.sla !== undefined) { const v = Number(m.ret.sla); m.ret = Object.assign({}, m.ret); if (m.ret.part && v > 0 && v < 62) m.ret.sla = v; else delete m.ret.sla; } // hạn bổ sung (số ngày)
   if (from || m.ret) { m.ret = Object.assign({}, m.ret); if (from) m.ret.from = clone(from); else delete m.ret.from; }
   return m;
 }
