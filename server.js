@@ -744,7 +744,7 @@ const txt = (v, n) => String(v == null ? '' : v).slice(0, n || 300);
 const nameFree = (ctx, un, key) => !ctx.names.has(un) || ctx.names.get(un) === key;
 const newPersonId = (ctx, id) => { id = Number(id); if (!(Number.isSafeInteger(id) && id > 0 && id < ctx.idMax && !ctx.personIds.has(id))) id = ctx.newId(); ctx.personIds.add(id); return id; };
 // Hành chính / Admin sửa danh sách: mật khẩu từng người lấy từ bản máy chủ, trừ khi được đặt mật khẩu mới
-//   mayAdd: Hành chính tạo người mới (bắt buộc kèm mật khẩu), hoặc khôi phục người đã xóa từ Nhật ký
+//   mayAdd: Hành chính / Admin chính tạo người mới (bắt buộc kèm mật khẩu), hoặc khôi phục người đã xóa từ Nhật ký
 //   fresh = false: trang gửi lên đang cầm bản cũ → chỉ nhận mật khẩu mới và người mới, còn lại giữ bản máy chủ
 async function mergePeople(sub, old, ctx, mayAdd, fresh = true) {
   const by = new Map((Array.isArray(old) ? old : []).filter(Boolean).map((p) => [String(p.id), p])), out = [];
@@ -929,7 +929,7 @@ async function mergeDB(full, sub, actor, ctx) {
       canWrite: inScope,
       onUpdate: async (s, c) => {
         const fresh = (Number(s._v) || 0) >= (Number(c._v) || 0) || c._by === ctx.me, m = clone(fresh ? s : c);
-        const mayAdd = async (p) => (actor.role === 'admin_office' && await isNewPlainPw(p, null)) || (fresh && wasDel('contractor_person', (r) => Number(r.contractor_id) === Number(c.id) && Number(r.item.id) === Number(p.id)));
+        const mayAdd = async (p) => ((isAdmin || actor.role === 'admin_office') && await isNewPlainPw(p, null)) || (fresh && wasDel('contractor_person', (r) => Number(r.contractor_id) === Number(c.id) && Number(r.item.id) === Number(p.id)));
         m.people = Array.isArray(s.people) ? await mergePeople(s.people, c.people, ctx, mayAdd, fresh) : c.people || []; if (!isAdmin) m.board_id = c.board_id; await setPw(m, s, c, false); return m;
       },
       onNew: async (s) => {
