@@ -688,7 +688,7 @@ async function mergeList(fullArr, subArr, ctx, o) {
     }
     const forced = o.force ? await o.force(sItem, f) : false; // vd: Admin đặt lại mật khẩu (trường mật khẩu không tính khi so sánh)
     if (!forced && same(sItem, f)) { keep.push(f); continue; }
-    if ((Number(sItem._v) || 0) >= fv || mine) {
+    if ((Number(sItem._v) || 0) >= fv || mine || (forced && o.staleOk)) { // staleOk: onUpdate tự gộp khi client cầm bản cũ
       const m = await o.onUpdate(sItem, f);
       keep.push(m ? stamp(m) : f);
     } else {
@@ -744,19 +744,20 @@ const txt = (v, n) => String(v == null ? '' : v).slice(0, n || 300);
 const nameFree = (ctx, un, key) => !ctx.names.has(un) || ctx.names.get(un) === key;
 const newPersonId = (ctx, id) => { id = Number(id); if (!(Number.isSafeInteger(id) && id > 0 && id < ctx.idMax && !ctx.personIds.has(id))) id = ctx.newId(); ctx.personIds.add(id); return id; };
 // Hành chính / Admin sửa danh sách: mật khẩu từng người lấy từ bản máy chủ, trừ khi được đặt mật khẩu mới
-//   Người mới chỉ do tài khoản tổng đăng ký. mayAdd: trường hợp khôi phục người đã xóa từ Nhật ký
-async function mergePeople(sub, old, ctx, mayAdd) {
+//   mayAdd: Hành chính tạo người mới (bắt buộc kèm mật khẩu), hoặc khôi phục người đã xóa từ Nhật ký
+//   fresh = false: trang gửi lên đang cầm bản cũ → chỉ nhận mật khẩu mới và người mới, còn lại giữ bản máy chủ
+async function mergePeople(sub, old, ctx, mayAdd, fresh = true) {
   const by = new Map((Array.isArray(old) ? old : []).filter(Boolean).map((p) => [String(p.id), p])), out = [];
   for (const s of sub) {
     if (!s || typeof s !== 'object') continue;
-    const o = by.get(String(s.id)), m = stripPw(clone(s)); let un = lc(s.username);
+    const o = by.get(String(s.id)), m = stripPw(clone(o && !fresh ? o : s)); let un = lc(m.username);
     if (o) { by.delete(String(s.id)); if (un !== lc(o.username) && !(okPersonName(un) && nameFree(ctx, un, 'p:' + o.id))) un = lc(o.username); m.last_at = o.last_at || ''; }
-    else { if (!mayAdd(s) || !okPersonName(un) || !nameFree(ctx, un, '')) continue; m.id = newPersonId(ctx, s.id); }
+    else { if (!(await mayAdd(s)) || !okPersonName(un) || !nameFree(ctx, un, '')) continue; m.id = newPersonId(ctx, s.id); }
     m.username = un; ctx.names.set(un, 'p:' + m.id);
     await setPw(m, s, o || {}, false); if (!m.password) delete m.password;
     out.push(m);
   }
-  return out;
+  return fresh ? out : out.concat([...by.values()]);
 }
 const anyPersonPw = async (s, f) => { for (const p of Array.isArray(s.people) ? s.people : []) if (p && p.password && await isNewPlainPw(p, personOf(f, p.id))) return true; return false; };
 // Tài khoản tổng tự quản lý người của mình (mọi thông tin khác của công ty giữ nguyên bản máy chủ)
@@ -923,9 +924,14 @@ async function mergeDB(full, sub, actor, ctx) {
       ignore: ['password', 'pw_new', 'pw_at', 'pw_ask'],
       view: ctrView,
       force: async (s, f) => await isNewPlainPw(s, f) || anyPersonPw(s, f),
+      staleOk: true,
       noRevive: !isAdmin,
       canWrite: inScope,
-      onUpdate: async (s, c) => { const m = clone(s); m.people = Array.isArray(s.people) ? await mergePeople(s.people, c.people, ctx, (p) => wasDel('contractor_person', (r) => Number(r.contractor_id) === Number(c.id) && Number(r.item.id) === Number(p.id))) : c.people || []; if (!isAdmin) m.board_id = c.board_id; await setPw(m, s, c, false); return m; },
+      onUpdate: async (s, c) => {
+        const fresh = (Number(s._v) || 0) >= (Number(c._v) || 0) || c._by === ctx.me, m = clone(fresh ? s : c);
+        const mayAdd = async (p) => (actor.role === 'admin_office' && await isNewPlainPw(p, null)) || (fresh && wasDel('contractor_person', (r) => Number(r.contractor_id) === Number(c.id) && Number(r.item.id) === Number(p.id)));
+        m.people = Array.isArray(s.people) ? await mergePeople(s.people, c.people, ctx, mayAdd, fresh) : c.people || []; if (!isAdmin) m.board_id = c.board_id; await setPw(m, s, c, false); return m;
+      },
       onNew: async (s) => {
         const un = lc(s.username);
         if (!un || full.users.some((x) => lc(x.username) === un) || full.contractors.some((x) => lc(x.username) === un && Number(x.id) !== Number(s.id)) || String(ctx.names.get(un)).startsWith('p:')) return null; // trùng tên đăng nhập
