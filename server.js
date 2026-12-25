@@ -580,7 +580,7 @@ const isOtherDoc = (v) => !/trac dac|hien truong|nghiem thu|thanh toan|quyet toa
 const CTR_REC_FIELDS = ['doc_no', 'contract', 'contract_name', 'project', 'bb_code', 'pay_round', 'doc_type', 'category', 'file_name', 'file_key', 'file_size', 'items', 'amount', 'note', 'edits'];
 // Danh sách hồ sơ trong 1 thông tin Hồ sơ: chỉ giữ phân loại, tên, mã biên bản, ghi chú, đơn vị tính, số lượng, tên file, mã file (dạng chữ, có giới hạn)
 function cleanItems(m) {
-  if (m && m.items !== undefined) m.items = (Array.isArray(m.items) ? m.items : []).filter((x) => x && typeof x === 'object').slice(0, 200).map((x) => ({ type: txt(x.type, 80), name: txt([x.code, x.name].filter((v) => typeof v === 'string' && v.trim()).join(' '), 300), bb: txt(x.bb, 80), note: txt(x.note, 500), unit: txt(x.unit, 40), qty: Math.min(99999, Math.max(1, Math.floor(Number(x.qty)) || 1)), file: txt(x.file, 200), ...(x.file && REC_FILE.test(x.key) ? { key: x.key, size: recSize(x.size) } : {}) })).filter((x) => x.name || x.file || x.bb || x.note);
+  if (m && m.items !== undefined) m.items = (Array.isArray(m.items) ? m.items : []).filter((x) => x && typeof x === 'object').slice(0, 200).map((x) => ({ type: txt(x.type, 80), name: txt([x.code, x.name].filter((v) => typeof v === 'string' && v.trim()).join(' '), 300), bb: txt(x.bb, 80), note: txt(x.note, 500), unit: txt(x.unit, 40), qty: Math.min(99999, Math.max(1, Math.floor(Number(x.qty)) || 1)), file: txt(x.file, 200), ...(x.file && REC_FILE.test(x.key) ? { key: x.key, size: recSize(x.size) } : {}), ...(x.back ? { back: 1 } : {}) })).filter((x) => x.name || x.file || x.bb || x.note);
   return m;
 }
 // ---- File thật của Hồ sơ: hs.<dấu người tải>.<lúc tải lên>.<ngẫu nhiên>.<đuôi>; khúc sau (mỗi khúc 8 MB): thêm .<số> ----
