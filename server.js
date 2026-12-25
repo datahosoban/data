@@ -565,6 +565,7 @@ function canWriteRecord(r, actor, isAdmin, company) {
 const STAGE_HOLDERS = {
   hc_pending: ['admin_office'], hc_received: ['admin_office'], hc_return_result: ['admin_office'],
   infra_mgr_assign: ['infra_mgr'], infra_mgr_confirm: ['infra_mgr'], site_infra: ['site_infra'],
+  mep_mgr_assign: ['mep_mgr'], mep_mgr_confirm: ['mep_mgr'], mep_staff: ['mep_staff'],
   site_mgr_assign: ['site_mgr'], site_mgr_confirm: ['site_mgr'], site_staff: ['site_staff'],
   survey_mgr_assign: ['survey_mgr'], survey_mgr_confirm: ['survey_mgr'], survey_staff: ['survey_staff'],
   qs_mgr_assign: ['qs_mgr'], qs_mgr_confirm: ['qs_mgr'], qs_staff: ['qs_staff'],
@@ -1723,6 +1724,12 @@ function serverAudit(db, actor, act, detail, id) {
 // Dữ liệu cũ + những thứ KHÔNG được lùi lại: mật khẩu và trạng thái khóa hiện tại, tài khoản người đang khôi phục, nhật ký
 function bkBuild(cur, old, actor) {
   const nd = normDB(clone(old));
+  // Bản sao lưu tạo trước khi nâng cấp: nâng cấp lại ngay, tài khoản được thêm lúc nâng cấp giữ đúng như hiện tại (ai đã bị xóa thì không thêm lại)
+  if (cur.acct_seed_v2 && !nd.acct_seed_v2) {
+    const had = new Set(nd.users.map((u) => u && u.id)); applyAcctSeedV2(nd);
+    nd.users = nd.users.map((u) => { if (!u || had.has(u.id)) return u; const c = cur.users.find((x) => x && lc(x.username) === lc(u.username)); return c ? clone(c) : null; }).filter(Boolean);
+  }
+  if (cur.org_v1 && !nd.org_v1) applyOrgV1(nd);
   for (const k of Object.keys(cur)) if (nd[k] === undefined && (typeof cur[k] !== 'object' || cur[k] === null)) nd[k] = cur[k]; // cờ nâng cấp đã chạy
   const revived = [];
   for (const coll of ['users', 'contractors']) for (const u of nd[coll]) {
@@ -1917,6 +1924,60 @@ function applyAcctSeedV2(db, mkPw) {
   db.acct_seed_v2 = true;
   return true;
 }
+// Phòng / Ban và Chức danh chuẩn theo danh sách nhân sự Ban QLDA; "Quản lý…" gọi là "Trưởng BP…"; thêm nhánh Cơ điện (B13, B14)
+const ORG_DEPTS = ["Ban Lãnh đạo", "Bộ phận Hành chính", "Bộ phận Xây dựng", "Bộ phận Hạ tầng", "Bộ phận Cơ điện", "Bộ phận Trắc đạc", "Bộ phận Thanh quyết toán", "Bộ phận An toàn lao động", "Bộ phận Điều phối thiết kế"];
+const ORG_TITLES = ["Giám đốc dự án", "Phó Giám đốc dự án", "Phó ban Quản lý dự án", "Trưởng BP Xây dựng", "Trưởng BP Cơ điện", "Trưởng BP Hạ tầng", "Trưởng BP Trắc đạc", "Trưởng BP Thanh quyết toán", "Giám sát chính Xây dựng", "Giám sát chính Cơ điện", "Giám sát chính Hạ tầng", "Giám sát chính An toàn lao động", "Giám sát Xây dựng", "Giám sát Cơ điện", "Giám sát Hạ tầng", "Giám sát Trắc đạc", "Chuyên viên chính Thanh quyết toán", "Chuyên viên Thanh quyết toán", "Nhân viên Thanh quyết toán", "Chuyên viên Điều phối thiết kế", "Chuyên viên Hành chính", "Nhân viên Quản lý kho"];
+const orgName = (s) => String(s || '').replace(/(Quản lý|QL) (?:GSHT (Hạ tầng|Xây dựng)|(Hiện trường|Trắc đạc|QS))/g, (m, q, a, b) => 'Trưởng BP ' + (a || (b === 'Hiện trường' ? 'Xây dựng' : b)));
+const MEP_NODES = () => [
+  { id: 'B13', name: 'Trưởng BP Cơ điện', role: 'mep_mgr', sla: 2, color: '#be185d', approver: '', members: [], note: 'Phân công GSHT Cơ điện kiểm tra; xác nhận chuyển thẳng Quản trị hoặc chuyển qua nhánh QS' },
+  { id: 'B14', name: 'GSHT Cơ điện', role: 'mep_staff', sla: 3, color: '#db2777', approver: '', members: [], note: 'Giám sát hiện trường phần Cơ điện: kiểm tra khối lượng, nghiệm thu thực tế và trình Trưởng BP Cơ điện' }
+];
+// Quy trình của Ban đang có: đổi tên khâu, thêm nhánh Cơ điện – chỉ 1 lần
+function addMepToBoard(b) {
+  if (!b || typeof b !== 'object' || b.mep_v1 || !Array.isArray(b.structure) || !b.structure.length) return false;
+  for (const n of b.structure) if (n) { n.name = orgName(n.name); if (n.note) n.note = orgName(n.note); }
+  for (const m of MEP_NODES()) {
+    const o = b.structure.find((x) => x && x.id === m.id);
+    if (o && o.role === m.role) continue;
+    if (o) { let k = 15; while (b.structure.some((x) => x && x.id === 'B' + k)) k++; o.id = 'B' + k; } // khâu tự thêm đang dùng mã này: chuyển sang mã trống
+    b.structure.push(m);
+  }
+  b.mep_v1 = true;
+  return true;
+}
+const ORG_PPL = "linhnh10 0 0|duongla 3 2|chaupn 2 3|ungvh 2 2|hungnv06 4 1|chinhbv 2 8|hainn02 4 9 mep_staff|namhx01 2 12|thanglm01 6 17|tuanda11 4 9 mep_staff|baylv02 5 15|longnh10 7 11|hunghd02 2 3|vinhtl01 2 12|trungtt04 4 4 mep_mgr|hald 5 6|toanpm01 3 5|haild01 2 8|thaidk01 2 8|thainh06 2 12|phungb 3 10|luannt15 2 12|tanlt 2 12|thientt02 3 14|khuongd 1 20|phongnt 6 7|duchm01 6 16|phucvd 6 18|bachnx02 6 17|daivq 4 13 mep_staff|lamdc 2 12|taich 4 13 mep_staff|vynta 6 18|tinthd 6 17|taind05 2 12|tuanlv 3 21|khoabv 6 17|duynhv 8 19|hieung 2 19";
+const ORG_DEPT_OLD = {"Trưởng Ban QLDA": 0, "Phó Ban QLDA": 0, "Bộ phận Quản trị": 0, "Bộ phận Hiện trường": 2, "Quản lý Hiện trường": 2, "GSHT Xây dựng": 2, "Quản lý GSHT Xây dựng": 2, "GSHT Hạ tầng": 3, "Quản lý GSHT Hạ tầng": 3, "Quản lý Trắc đạc": 5, "Bộ phận QS": 6, "Quản lý QS": 6};
+const ORG_TITLE_OLD = {"Trưởng ban QLDA": 0, "Phó ban QLDA": 2, "Quản lý Hiện trường": 3, "Quản lý GSHT Xây dựng": 3, "Quản lý GSHT Hạ tầng": 5, "Quản lý Trắc đạc": 6, "Quản lý QS": 7, "Kỹ sư Hiện trường": 12, "Kỹ sư GSHT Xây dựng": 12, "Kỹ sư GSHT Hạ tầng": 14, "Kỹ sư Trắc đạc": 15, "Chuyên viên QS": 17, "Nhân viên Hành chính": 20};
+// Chuẩn hóa Phòng / Ban, Chức danh của Ban QLDA Sài Gòn và chuyển người Cơ điện sang vai trò Cơ điện – chạy 1 lần; giá trị do người dùng tự đặt thì giữ nguyên
+function applyOrgV1(db) {
+  if (!db || db.org_v1 || !Array.isArray(db.users)) return false;
+  const low = (x) => String(x || '').trim().toLowerCase(), nb = (x) => low(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+  const seq = (Number(db.seq) || 0) + 1, mark = (o) => { o._v = seq; o._by = 'system'; };
+  const boards = Array.isArray(db.boards) ? db.boards : [], sg = boards.find((b) => b && /sai gon/.test(nb(b.name))) || boards[0], bid = sg ? Number(sg.id) : 1;
+  const P = new Map(ORG_PPL.split('|').map((l) => { const a = l.split(' '); return [a[0], a]; }));
+  const canon = (list, v) => list.find((t) => low(t) === low(v)), was = new Map([...ACCT_SEED_V1, ...ACCT_SEED_V2].map((a) => [a.username, a]));
+  for (const u of db.users) {
+    if (!u || Number(u.board_id) !== bid || u.role === 'admin') continue;
+    const old = [u.dept, u.title, u.role].join('|'), key = P.has(low(u.username)) ? low(u.username) : low(u.email).replace(/@sungroup\.com\.vn$/, ''), p = P.get(key), s = was.get(key) || {};
+    if (p && (!u.dept || u.dept in ORG_DEPT_OLD || u.dept === s.dept)) u.dept = ORG_DEPTS[p[1]]; else if (u.dept in ORG_DEPT_OLD) u.dept = ORG_DEPTS[ORG_DEPT_OLD[u.dept]];
+    if (p && (!u.title || u.title in ORG_TITLE_OLD || u.title === s.title)) u.title = ORG_TITLES[p[2]]; else if (u.title in ORG_TITLE_OLD) u.title = ORG_TITLES[ORG_TITLE_OLD[u.title]]; else u.title = canon(ORG_TITLES, u.title) || u.title;
+    if (p && p[3] && u.role === s.role) u.role = p[3];
+    if (old !== [u.dept, u.title, u.role].join('|')) mark(u);
+  }
+  if (sg) {
+    const list = (std, map, cur, used) => { const r = std.slice(); [...(Array.isArray(cur) ? cur : []), ...used].forEach((x) => { if (x && !(x in map) && !canon(r, x)) r.push(x); }); return r; };
+    const ppl = db.users.filter((u) => u && Number(u.board_id) === bid && !['admin', 'admin_sub'].includes(u.role));
+    sg.departments = list(ORG_DEPTS, ORG_DEPT_OLD, sg.departments, ppl.map((u) => u.dept)); sg.titles = list(ORG_TITLES, ORG_TITLE_OLD, sg.titles, ppl.map((u) => u.title)); mark(sg);
+  }
+  for (const b of boards) if (addMepToBoard(b)) mark(b);
+  for (const r of Array.isArray(db.records) ? db.records : []) if (r && r.stage !== 'done') { // Hồ sơ đang xử lý: tên khâu đang giữ; lịch sử giữ nguyên
+    let ch = 0; for (const k of ['dept', 'holder']) if (typeof r[k] === 'string' && /^(Quản lý|QL) (GSHT (Hạ tầng|Xây dựng)|Hiện trường|Trắc đạc|QS)$/.test(r[k])) { r[k] = orgName(r[k]); ch = 1; }
+    if (ch) mark(r);
+  }
+  if (db.seq != null) db.seq = seq;
+  db.org_v1 = true;
+  return true;
+}
 function applyAdminPwV2(db) {
   // Đổi mật khẩu tài khoản "admin" thành 111112 (chạy 1 lần cho dữ liệu đã có sẵn)
   if (!db || db.admin_pw_v2 || !Array.isArray(db.users)) return false;
@@ -1943,8 +2004,7 @@ function ensureAdmins(db) {
   if (!Array.isArray(db.boards)) db.boards = [];
   if (!db.boards.length) {
     db.boards.push(bump({ id: nextFree('boards', 1), name: 'Ban QLDA Sài Gòn',
-      departments: ['Bộ phận Hành chính', 'Quản lý GSHT Hạ tầng', 'GSHT Hạ tầng', 'Quản lý GSHT Xây dựng', 'GSHT Xây dựng', 'Bộ phận Trắc đạc', 'Quản lý Trắc đạc', 'Bộ phận QS', 'Quản lý QS', 'Bộ phận Quản trị', 'Trưởng Ban QLDA', 'Phó Ban QLDA'],
-      titles: ['Trưởng ban QLDA', 'Phó ban QLDA', 'Quản lý Hiện trường', 'Quản lý QS', 'Kỹ sư Hiện trường', 'Kỹ sư GSHT Hạ tầng', 'Kỹ sư GSHT Xây dựng', 'Quản lý GSHT Hạ tầng', 'Quản lý GSHT Xây dựng', 'Quản lý Trắc đạc', 'Kỹ sư Trắc đạc', 'Chuyên viên QS', 'Nhân viên Hành chính'] })); // quy trình (structure): trình duyệt tự bổ sung mặc định
+      departments: ORG_DEPTS.slice(), titles: ORG_TITLES.slice() })); // quy trình (structure): trình duyệt tự bổ sung mặc định
     changed = true;
   }
   if (!db.users.some((u) => lcu(u) === 'admin')) {
@@ -1979,6 +2039,7 @@ function ensureAdmins(db) {
     // Tin cũ chưa mã hóa của Nhóm chung: chốt người nhận trước khi thêm tài khoản mới (người mới không đọc tin cũ, không làm chậm việc mã hóa)
     if (!db.acct_seed_v2) for (const m of (db.chats && db.chats.msgs) || []) if (m && !m.sys && !m.c && !m.recalled && !m.to && String(m.tid).startsWith('grp:')) m.to = chatParts(db, String(m.tid));
     if (applyAcctSeedV2(db, () => DEF_PW)) { dirty = true; console.log('Đã bổ sung tài khoản Ban QLDA theo danh sách nhân sự, giữ nguyên tài khoản đã có.'); }
+    if (applyOrgV1(db)) { dirty = true; console.log('Đã chuẩn hóa Phòng / Ban, Chức danh và thêm nhánh Cơ điện.'); }
     if (applyAdminPwV2(db)) { dirty = true; console.log('Đã đổi mật khẩu tài khoản admin.'); }
     if (ensureAdmins(db)) { dirty = true; console.log('Đã tạo / khôi phục tài khoản Admin chính (admin).'); }
     if (await hashPlainPasswords(db)) { dirty = true; console.log('Đã băm các mật khẩu để trần trong dữ liệu hiện có.'); }
