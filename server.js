@@ -158,7 +158,8 @@ async function loadDB() {
 }
 
 // Chỉ mục nhẹ trong bộ nhớ: tài khoản (còn / khóa / vai trò / Ban / dấu mật khẩu) và file đính kèm thuộc tài liệu nào
-const IDX = { at: 0, acct: new Map(), files: new Map(), own: new Map() }; // own: Hồ sơ → cá nhân Nhà thầu đã nộp
+const IDX = { at: 0, acct: new Map(), files: new Map(), own: new Map(), rec: new Map() }; // rec: mã file của Hồ sơ → các Hồ sơ đang dùng
+// // own: Hồ sơ → cá nhân Nhà thầu đã nộp
 const pwMark = (h) => crypto.createHash('sha256').update(String(h || '')).digest('hex').slice(0, 16);
 function indexDB(db) {
   const acct = new Map(), files = new Map();
@@ -174,7 +175,9 @@ function indexDB(db) {
     if (d.pdf) add(d.pdf.key);
     if (Array.isArray(d.images)) d.images.forEach((i) => i && add(i.key));
   }
-  IDX.acct = acct; IDX.files = files; IDX.own = new Map(db.records.filter((r) => r && r.person_id).map((r) => [Number(r.id), Number(r.person_id)])); IDX.at = Date.now();
+  const rec = new Map();
+  for (const r of db.records) for (const k of recKeys(r)) { if (!rec.has(k)) rec.set(k, []); rec.get(k).push({ board_id: r.board_id, contractor: r.contractor, scope: r.scope, person_id: r.person_id }); }
+  IDX.rec = rec; IDX.acct = acct; IDX.files = files; IDX.own = new Map(db.records.filter((r) => r && r.person_id).map((r) => [Number(r.id), Number(r.person_id)])); IDX.at = Date.now();
 }
 async function freshIndex() { if (Date.now() - IDX.at > 10 * 1000) await loadDB(); }
 
@@ -574,10 +577,27 @@ const plainVi = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[
 // "HS khác" (Hành chính được xác nhận Hoàn thành trực tiếp) – cùng cách nhận dạng với normalizeDocType
 const isOtherDoc = (v) => !/trac dac|hien truong|nghiem thu|thanh toan|quyet toan|tam ung/.test(plainVi(v));
 // Trường Nhà thầu được sửa khi Hồ sơ bị Trả lại bổ sung
-const CTR_REC_FIELDS = ['doc_no', 'contract', 'contract_name', 'project', 'bb_code', 'pay_round', 'doc_type', 'category', 'file_name', 'items', 'amount', 'note', 'edits'];
-// Danh sách hồ sơ trong 1 thông tin Hồ sơ: chỉ giữ phân loại, tên, số hiệu, đơn vị tính, số lượng, tên file (dạng chữ, có giới hạn)
+const CTR_REC_FIELDS = ['doc_no', 'contract', 'contract_name', 'project', 'bb_code', 'pay_round', 'doc_type', 'category', 'file_name', 'file_key', 'file_size', 'items', 'amount', 'note', 'edits'];
+// Danh sách hồ sơ trong 1 thông tin Hồ sơ: chỉ giữ phân loại, tên, mã biên bản, ghi chú, đơn vị tính, số lượng, tên file, mã file (dạng chữ, có giới hạn)
 function cleanItems(m) {
-  if (m && m.items !== undefined) m.items = (Array.isArray(m.items) ? m.items : []).filter((x) => x && typeof x === 'object').slice(0, 200).map((x) => ({ type: txt(x.type, 80), name: txt(x.name, 300), code: txt(x.code, 80), unit: txt(x.unit, 40), qty: Math.min(99999, Math.max(1, Math.floor(Number(x.qty)) || 1)), file: txt(x.file, 200) })).filter((x) => x.code || x.name || x.file);
+  if (m && m.items !== undefined) m.items = (Array.isArray(m.items) ? m.items : []).filter((x) => x && typeof x === 'object').slice(0, 200).map((x) => ({ type: txt(x.type, 80), name: txt([x.code, x.name].filter((v) => typeof v === 'string' && v.trim()).join(' '), 300), bb: txt(x.bb, 80), note: txt(x.note, 500), unit: txt(x.unit, 40), qty: Math.min(99999, Math.max(1, Math.floor(Number(x.qty)) || 1)), file: txt(x.file, 200), ...(x.file && REC_FILE.test(x.key) ? { key: x.key, size: recSize(x.size) } : {}) })).filter((x) => x.name || x.file || x.bb || x.note);
+  return m;
+}
+// ---- File thật của Hồ sơ: hs.<dấu người tải>.<lúc tải lên>.<ngẫu nhiên>.<đuôi>; khúc sau (mỗi khúc 8 MB): thêm .<số> ----
+const REC_FILE = /^hs\.[a-f0-9]{12}\.\d{13}\.[a-f0-9]{24}\.[a-z0-9]{1,5}$/;
+const recSize = (v) => Math.min(300 * 1048576, Math.max(0, Math.floor(Number(v)) || 0));
+const recMark = (actor) => crypto.createHash('sha256').update('hs|' + actorKey(actor)).digest('hex').slice(0, 12);
+function recKeys(r) { // mọi mã file một Hồ sơ đang dùng (kể cả file cũ giữ lại để Hoàn nguyên)
+  const e = r && r.edits && r.edits.file_name;
+  return r ? [r.file_key, e && e.okey, ...(Array.isArray(r.items) ? r.items : []).map((x) => x && x.key)].filter((k) => REC_FILE.test(k)) : [];
+}
+// Chỉ gắn được file do chính mình tải lên, hoặc file đã có sẵn trong đúng Hồ sơ đó: không mượn mã file để xem Hồ sơ của người khác
+function cleanFiles(m, r, actor) {
+  const old = new Set(recKeys(r)), mine = 'hs.' + recMark(actor) + '.', adm = actor.type === 'staff' && actor.role === 'admin';
+  const ok = (k) => REC_FILE.test(k) && (adm || old.has(k) || k.startsWith(mine));
+  if (m.file_key !== undefined || m.file_size !== undefined) { if (m.file_name && ok(m.file_key)) m.file_size = recSize(m.file_size); else { m.file_key = ''; m.file_size = 0; } }
+  if (Array.isArray(m.items)) m.items.forEach((x) => { if (x.key && !ok(x.key)) { delete x.key; delete x.size; } });
+  const e = m.edits && m.edits.file_name; if (e && e.okey !== undefined && !ok(e.okey)) { delete e.okey; delete e.osize; }
   return m;
 }
 
@@ -592,7 +612,7 @@ function mergeHistory(oldH, newH, label) {
 // Trả từ Hành chính thì không ghi: nộp lại luôn về Hành chính
 // Kèm dấu "Đã nhận Hồ sơ" (recv): chỉ máy chủ ghi; Hồ sơ sang khâu khác thì xóa để bên nhận mới xác nhận lại
 function setRetFrom(m, r, actor) {
-  cleanItems(m);
+  cleanItems(m); cleanFiles(m, r, actor);
   const rv = m.stage === r.stage ? r.recv : (r.stage === 'hc_pending' && m.stage === 'hc_received' ? { by: actorLabel(actor), time: vnTime() } : null);
   if (rv) m.recv = clone(rv); else delete m.recv;
   if (m.stage !== 'returned') return m;
@@ -843,7 +863,7 @@ async function mergeDB(full, sub, actor, ctx) {
         return setRetFrom(merged, r, actor);
       },
       onNew: (s) => {
-        const cand = cleanItems(clone(s));
+        const cand = cleanFiles(cleanItems(clone(s)), null, actor);
         if (isAdmin) { // Admin chính: lưu đúng Ban đã chọn trên Hồ sơ (không phải Ban của phiên)
           const bs = (Array.isArray(sub.boards) ? sub.boards : full.boards);
           if (!bs.some((b) => b && Number(b.id) === Number(cand.board_id))) cand.board_id = bid;
@@ -1461,13 +1481,52 @@ app.post('/api/pw-later', needAuth, smallJson, h(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// --- File của Hồ sơ giao nhận: ai xem được Hồ sơ thì xem được file. Tối đa 200 MB / file, chia khúc 8 MB ---
+const REC_EXT = new Set('pdf doc docx xls xlsx xlsm csv ppt pptx txt rtf odt ods odp dwg dxf zip rar 7z jpg jpeg png webp gif bmp heic heif'.split(' '));
+const recUps = new Map(), recRaw = express.raw({ type: '*/*', limit: 8 * 1048576 });
+const recUpOk = (req, res, next) => { // chặn đổ đầy ổ đĩa: 1000 khúc / giờ mỗi tài khoản
+  const me = actorKey(req.actor), now = Date.now(); let u = recUps.get(me); if (!u || now - u.t > 36e5) recUps.set(me, u = { t: now, n: 0 });
+  if (++u.n > 1000) return res.status(429).json({ error: 'many', message: 'Tải lên quá nhiều file trong một giờ. Vui lòng thử lại sau.' });
+  next();
+};
+const recPut = async (req, res, key, base) => {
+  const buf = Buffer.isBuffer(req.body) ? req.body : null;
+  if (!buf || !buf.length) return res.status(400).json({ error: 'empty', message: 'File trống.' });
+  await store.setFile(key, key, 'application/octet-stream', buf.length, buf);
+  res.json({ ok: true, key: base });
+};
+const recNone = (res) => res.status(404).json({ error: 'notfound', message: 'Không tìm thấy file.' });
+const REC_N = /^([1-9]|1\d|2[0-4])$/;
+app.post('/api/rec-file', needAuth, (req, res, next) => (REC_EXT.has(String(req.query.ext)) ? next() : res.status(415).json({ error: 'type', message: 'Loại file này không được nhận.' })), recUpOk, recRaw, h((req, res) => {
+  const key = `hs.${recMark(req.actor)}.${Date.now()}.${crypto.randomBytes(12).toString('hex')}.${req.query.ext}`; return recPut(req, res, key, key);
+}));
+app.post('/api/rec-file/:key/:n', needAuth, h(async (req, res, next) => { // khúc tiếp theo: chỉ người tải khúc đầu, và Hồ sơ chưa dùng file này (đã nộp thì không sửa ruột file được)
+  const k = String(req.params.key); if (!REC_FILE.test(k) || !REC_N.test(req.params.n) || !k.startsWith('hs.' + recMark(req.actor) + '.')) return recNone(res);
+  await loadDB(); if (IDX.rec.has(k)) return res.status(409).json({ error: 'used', message: 'File đã được nộp, không ghi đè.' });
+  next();
+}), recUpOk, recRaw, h((req, res) => recPut(req, res, req.params.key + '.' + req.params.n, req.params.key)));
+app.get('/api/rec-file/:key/:n?', needAuth, h(async (req, res) => {
+  const k = String(req.params.key), a = req.actor; if (!REC_FILE.test(k) || (req.params.n != null && !REC_N.test(req.params.n))) return recNone(res);
+  const me = IDX.acct.get(actorKey(a)), can = () => isAdminActor(a) || (IDX.rec.get(k) || []).some((r) => canWriteRecord(r, a, false, (me && me.company) || '__none__'));
+  if (!can()) { await loadDB(); if (!can() && (IDX.rec.has(k) || !k.startsWith('hs.' + recMark(a) + '.'))) return recNone(res); } // chưa nộp: chỉ người tải lên xem được
+  const row = await store.getFile(req.params.n ? k + '.' + req.params.n : k); if (!row || !row.data) return recNone(res);
+  res.set({ 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment', 'Cache-Control': 'private, no-store' }).send(row.data);
+}));
+// Không còn Hồ sơ nào dùng: giữ thêm 7 ngày (lỡ xóa nhầm còn khôi phục được) rồi mới xóa hẳn
+async function sweepRecFiles(db) {
+  const used = new Set((db.records || []).flatMap(recKeys)), row = await store.getKV('rec_files_gone'), now = Date.now(); let old = {}; try { old = JSON.parse(row.value) || {}; } catch (_) { /* chưa có */ }
+  const gone = {}; for (const f of await store.listFiles()) { if (!f.key.startsWith('hs.')) continue; const k = f.key.split('.').slice(0, 5).join('.'); if (used.has(k)) continue; gone[k] = old[k] || now; if (now - gone[k] > REC_KEEP) await store.delFile(f.key); }
+  if (JSON.stringify(gone) !== JSON.stringify(old)) await store.setKV('rec_files_gone', JSON.stringify(gone));
+}
+const REC_KEEP = 7 * 864e5;
+
 // --- File đính kèm của Kho lưu trữ ---
 //     Xem: người được xem tài liệu chứa file đó. Tải lên / xóa: Hành chính của Ban và Admin chính.
 const rawFile = express.raw({ type: '*/*', limit: '35mb' });
 const FILE_MIME = /^(application\/pdf|image\/(png|jpe?g|gif|webp|bmp|heic|heif|avif))$/i;
 const isAdminActor = (a) => a.type === 'staff' && a.role === 'admin';
 const canPutFiles = (a) => a.type === 'staff' && ['admin', 'admin_office'].includes(a.role);
-const fileKey = (req, res, next) => (/^(?!chat\.)[\w.-]{6,160}$/.test(req.params.key) ? next() : res.status(400).json({ error: 'key', message: 'Mã file không hợp lệ.' }));
+const fileKey = (req, res, next) => (/^(?!chat\.|hs\.)[\w.-]{6,160}$/.test(req.params.key) ? next() : res.status(400).json({ error: 'key', message: 'Mã file không hợp lệ.' }));
 async function fileRefs(key) { let r = IDX.files.get(key); if (!r) { await loadDB(); r = IDX.files.get(key); } return r || []; }
 function canReadFile(a, refs) {
   if (isAdminActor(a)) return true;
@@ -1904,7 +1963,7 @@ function ensureAdmins(db) {
     for (const u of db.users) if (['admin', 'admin1'].includes(lc(u.username))) for (const p of ['111111', '111112', '123456']) if (await bcrypt.compare(p, String(u.password || ''))) console.warn(`CẢNH BÁO BẢO MẬT: tài khoản "${u.username}" vẫn dùng mật khẩu mặc định – hãy đổi ngay.`);
   } catch (e) { console.error('Lỗi khởi tạo/băm mật khẩu:', e.message); }
   app.listen(PORT, () => console.log(`Server chạy tại cổng ${PORT} (lưu trữ: ${store.kind})`));
-  setInterval(() => withLock(async () => { const db = await loadDB(); if (await sealOld(db)) await saveDB(db); await sweepChatFiles(db); }).catch((e) => console.error('Dọn tin nhắn:', e.message)), 60 * 60 * 1000).unref();
+  setInterval(() => withLock(async () => { const db = await loadDB(); if (await sealOld(db)) await saveDB(db); await sweepChatFiles(db); await sweepRecFiles(db); }).catch((e) => console.error('Dọn tin nhắn:', e.message)), 60 * 60 * 1000).unref();
   setTimeout(bkTick, 15000).unref(); setInterval(bkTick, 5 * 60 * 1000).unref();
   if (store.kind === 'pg' && s3Missing().length) console.warn('CẢNH BÁO: chưa nối kho sao lưu, thiếu biến ' + s3Missing().join(', '));
 })();
