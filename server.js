@@ -574,7 +574,12 @@ const plainVi = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[
 // "HS khác" (Hành chính được xác nhận Hoàn thành trực tiếp) – cùng cách nhận dạng với normalizeDocType
 const isOtherDoc = (v) => !/trac dac|hien truong|nghiem thu|thanh toan|quyet toan|tam ung/.test(plainVi(v));
 // Trường Nhà thầu được sửa khi Hồ sơ bị Trả lại bổ sung
-const CTR_REC_FIELDS = ['doc_no', 'contract', 'contract_name', 'project', 'bb_code', 'pay_round', 'doc_type', 'category', 'file_name', 'amount', 'note', 'edits'];
+const CTR_REC_FIELDS = ['doc_no', 'contract', 'contract_name', 'project', 'bb_code', 'pay_round', 'doc_type', 'category', 'file_name', 'items', 'amount', 'note', 'edits'];
+// Danh sách hồ sơ trong 1 thông tin Hồ sơ: chỉ giữ phân loại, tên, số hiệu, đơn vị tính, số lượng, tên file (dạng chữ, có giới hạn)
+function cleanItems(m) {
+  if (m && m.items !== undefined) m.items = (Array.isArray(m.items) ? m.items : []).filter((x) => x && typeof x === 'object').slice(0, 200).map((x) => ({ type: txt(x.type, 80), name: txt(x.name, 300), code: txt(x.code, 80), unit: txt(x.unit, 40), qty: Math.min(99999, Math.max(1, Math.floor(Number(x.qty)) || 1)), file: txt(x.file, 200) })).filter((x) => x.code || x.name || x.file);
+  return m;
+}
 
 // Lịch sử Hồ sơ: chỉ được nối thêm; dòng cũ giữ nguyên, dòng mới ghi đúng tên người đang đăng nhập
 function mergeHistory(oldH, newH, label) {
@@ -587,6 +592,7 @@ function mergeHistory(oldH, newH, label) {
 // Trả từ Hành chính thì không ghi: nộp lại luôn về Hành chính
 // Kèm dấu "Đã nhận Hồ sơ" (recv): chỉ máy chủ ghi; Hồ sơ sang khâu khác thì xóa để bên nhận mới xác nhận lại
 function setRetFrom(m, r, actor) {
+  cleanItems(m);
   const rv = m.stage === r.stage ? r.recv : (r.stage === 'hc_pending' && m.stage === 'hc_received' ? { by: actorLabel(actor), time: vnTime() } : null);
   if (rv) m.recv = clone(rv); else delete m.recv;
   if (m.stage !== 'returned') return m;
@@ -837,7 +843,7 @@ async function mergeDB(full, sub, actor, ctx) {
         return setRetFrom(merged, r, actor);
       },
       onNew: (s) => {
-        const cand = clone(s);
+        const cand = cleanItems(clone(s));
         if (isAdmin) { // Admin chính: lưu đúng Ban đã chọn trên Hồ sơ (không phải Ban của phiên)
           const bs = (Array.isArray(sub.boards) ? sub.boards : full.boards);
           if (!bs.some((b) => b && Number(b.id) === Number(cand.board_id))) cand.board_id = bid;
