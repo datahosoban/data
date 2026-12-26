@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#17708e">
-<title>Giao nhận hồ sơ – Hành chính (Phiên bản 1.0.26)</title>
+<title>Giao nhận hồ sơ – Hành chính (Phiên bản 1.0.27)</title>
 <style>
 /* ==================== 1. BIẾN GIAO DIỆN & NỀN TỔNG THỂ ==================== */
 :root {
@@ -643,7 +643,7 @@ textarea { resize: vertical; min-height: 60px; }
   box-shadow: 6px 0 30px rgba(12, 46, 62, .10);
   transform: translate3d(0, 0, 0);
   opacity: 1;
-  transition: transform .3s cubic-bezier(.22, 1, .36, 1), opacity .24s ease;
+  transition: transform .46s cubic-bezier(.32, .72, 0, 1), opacity .36s ease;
 }
 body.side-off .side {
   transform: translate3d(calc(-100% - 14px), 0, 0);
@@ -770,7 +770,7 @@ nav a.active .nav-badge { background: rgba(255, 255, 255, .94); color: var(--bra
   display: grid;
   place-items: center;
   box-shadow: 0 4px 14px rgba(12, 46, 62, .15);
-  transition: left .3s cubic-bezier(.22, 1, .36, 1), background .15s, color .15s;
+  transition: left .46s cubic-bezier(.32, .72, 0, 1), background .15s, color .15s;
 }
 body.side-off #sideTog { left: 6px; }
 #sideTog:hover { background: var(--brand); color: #fff; border-color: var(--brand); }
@@ -780,7 +780,7 @@ body.side-off #sideTog { left: 6px; }
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  transition: margin-left .3s cubic-bezier(.22, 1, .36, 1);
+  transition: margin-left .46s cubic-bezier(.32, .72, 0, 1);
 }
 body.side-off .main { margin-left: 0; }
 
@@ -851,7 +851,7 @@ body.dark .top-board .tb-chev { color: #a5b4fc; }
     max-width .34s cubic-bezier(.22, 1, .36, 1), padding .34s cubic-bezier(.22, 1, .36, 1), margin .34s cubic-bezier(.22, 1, .36, 1),
     border-width .34s, box-shadow .2s, border-color .2s; }
 @media (min-width: 961px) {
-  body:not(.side-off) .top-board { opacity: 0; transform: translateX(-34px) scale(.9); max-width: 0; padding-left: 0; padding-right: 0;
+  html:not(.tb-meas) body:not(.side-off) .top-board { opacity: 0; transform: translateX(-34px) scale(.9); max-width: 0; padding-left: 0; padding-right: 0;
     border-width: 0; margin-right: -8px; pointer-events: none;
     transition-delay: 0s, 0s, 0s, 0s, 0s, 0s, 0s, 0s; transition-duration: .2s, .26s, .34s, .34s, .34s, .34s, .2s, .2s; }
 }
@@ -861,6 +861,14 @@ body.dark .top-board .tb-chev { color: #a5b4fc; }
   body.menu-dragging .top-board { transition: none; opacity: calc(1 - var(--mp, 0)); transform: translateX(calc(var(--mp, 0) * -30px)) scale(calc(1 - var(--mp, 0) * .08)); }
 }
 @media (prefers-reduced-motion: reduce) { .top-board { transition-duration: .01s !important; transition-delay: 0s !important; } }
+/* Thẻ Ban ở menu bên và ở thanh trên là MỘT thẻ: khi mở / thu menu, thẻ .tb-fly bay từ chỗ này sang chỗ kia (hai thẻ thật tạm ẩn) */
+html.tb-flying .top-board.top-board, html.tb-flying .side .side-brand.side-brand { opacity: 0 !important; transform: none !important; transition: none !important; animation: none !important; }
+html.tb-land .top-board.top-board, html.tb-land .side .side-brand.side-brand { transition: none !important; animation: none !important; }
+.side-brand.tb-fly { position: fixed; left: 0; top: 0; z-index: 85; display: block; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; overflow: hidden; pointer-events: none; will-change: transform, width, height;
+  overflow: visible; backdrop-filter: blur(18px) saturate(180%); -webkit-backdrop-filter: blur(18px) saturate(180%); view-transition-name: qlcp-fly; }
+.tb-fly .fl-bg { position: absolute; inset: 0; border-radius: inherit; box-sizing: border-box; }
+.tb-fly .tb-txt { display: contents; }
+.tb-fly .tb-ic, .tb-fly .tb-txt small, .tb-fly .tb-txt b, .tb-fly .tb-txt em, .tb-fly .tb-chev { position: absolute; left: 0; top: 0; margin: 0; transform-origin: 0 0; white-space: nowrap; transition: none; }
 
 /* ===== MÁY TÍNH: THANH TRÊN TRONG SUỐT — KÍNH CHỈ Ở THẺ BAN VÀ NÚT HỌ TÊN ===== */
 .acct-btn .ab-av { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%; display: none; place-items: center;
@@ -3142,15 +3150,16 @@ body[data-nav-dir="l"] #view.view.anim { animation: bnPageL .15s cubic-bezier(.2
 #sideTog { view-transition-name: qlcp-sidetog; }
 /* Các thanh cố định: không chụp ảnh cũ, hiển thị trực tiếp → viên chỉ báo, menu vẫn chạy hiệu ứng của chúng */
 ::view-transition-old(qlcp-side), ::view-transition-old(qlcp-side-bd), ::view-transition-old(qlcp-top),
-::view-transition-old(qlcp-botnav), ::view-transition-old(qlcp-sidetog), ::view-transition-old(qlcp-tb), ::view-transition-old(qlcp-acct), ::view-transition-old(qlcp-bell), ::view-transition-old(qlcp-urg) { display: none; }
+::view-transition-old(qlcp-botnav), ::view-transition-old(qlcp-sidetog), ::view-transition-old(qlcp-tb), ::view-transition-old(qlcp-acct), ::view-transition-old(qlcp-bell), ::view-transition-old(qlcp-urg), ::view-transition-old(qlcp-fly) { display: none; }
 ::view-transition-new(qlcp-side), ::view-transition-new(qlcp-side-bd), ::view-transition-new(qlcp-top),
-::view-transition-new(qlcp-botnav), ::view-transition-new(qlcp-sidetog), ::view-transition-new(qlcp-tb), ::view-transition-new(qlcp-acct), ::view-transition-new(qlcp-bell), ::view-transition-new(qlcp-urg) { animation: none; }
+::view-transition-new(qlcp-botnav), ::view-transition-new(qlcp-sidetog), ::view-transition-new(qlcp-tb), ::view-transition-new(qlcp-acct), ::view-transition-new(qlcp-bell), ::view-transition-new(qlcp-urg), ::view-transition-new(qlcp-fly) { animation: none; }
 ::view-transition-group(qlcp-side), ::view-transition-group(qlcp-side-bd), ::view-transition-group(qlcp-top),
-::view-transition-group(qlcp-botnav), ::view-transition-group(qlcp-sidetog), ::view-transition-group(qlcp-tb), ::view-transition-group(qlcp-acct), ::view-transition-group(qlcp-bell), ::view-transition-group(qlcp-urg) { animation: none; }
+::view-transition-group(qlcp-botnav), ::view-transition-group(qlcp-sidetog), ::view-transition-group(qlcp-tb), ::view-transition-group(qlcp-acct), ::view-transition-group(qlcp-bell), ::view-transition-group(qlcp-urg), ::view-transition-group(qlcp-fly) { animation: none; }
 ::view-transition-group(qlcp-tb), ::view-transition-group(qlcp-acct), ::view-transition-group(qlcp-bell), ::view-transition-group(qlcp-urg) { z-index: 5; }
 ::view-transition-group(qlcp-botnav), ::view-transition-group(qlcp-top) { z-index: 5; }
 ::view-transition-group(qlcp-side-bd) { z-index: 6; }
 ::view-transition-group(qlcp-side) { z-index: 7; }
+::view-transition-group(qlcp-fly) { z-index: 8; }
 /* Vẫn bấm được trong lúc chuyển cảnh (chuyển qua lại liên tục không bị "đơ") */
 ::view-transition { pointer-events: none; }
 /* Nội dung: cùng một đường cong độ mờ cho cả hai trang → tổng luôn đủ 100%, nền không bao giờ lộ ra */
@@ -3201,11 +3210,9 @@ html[data-vt="f"]::view-transition-new(root) { animation: vtFadeIn .15s linear b
     transition: opacity .5s ease, backdrop-filter .5s ease, -webkit-backdrop-filter .5s ease, visibility 0s; }
   body.menu-dragging .side-backdrop { visibility: visible; transition: none !important; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
   /* Các mục lần lượt trượt vào (so le) khi menu mở */
-  body.nav-open:not(.menu-dragging) .side .side-brand,
   body.nav-open:not(.menu-dragging) .side #nav > *,
   body.nav-open:not(.menu-dragging) .side .side-acct,
   body.nav-open:not(.menu-dragging) .side .side-foot { animation: menuItemIn .5s cubic-bezier(.22, 1, .36, 1) both; animation-delay: calc(70ms + var(--mi, 0) * 32ms); }
-  body.menu-released.nav-open .side .side-brand,
   body.menu-released.nav-open .side #nav > *,
   body.menu-released.nav-open .side .side-acct,
   body.menu-released.nav-open .side .side-foot { animation: none; }
@@ -3641,9 +3648,13 @@ body.dark .set-card.staff-card, body.dark .set-card.ctr-card, body.dark .tree-no
   backdrop-filter: blur(22px) saturate(180%); -webkit-backdrop-filter: blur(22px) saturate(180%);
   border: 1px solid rgba(255, 255, 255, .9);
   box-shadow: 0 18px 44px rgba(12, 46, 62, .18), inset 0 1px 0 rgba(255, 255, 255, .95);
-  transform-origin: top right; }
-.top-right .acct-wrap.open .acct-menu { animation: acctIn .2s cubic-bezier(.2, .8, .2, 1); }
-@keyframes acctIn { from { opacity: 0; transform: translateY(-6px) scale(.97); } to { opacity: 1; transform: none; } }
+}
+.top-right .acct-menu { --bs-dy: -14px; transform-origin: 50% 0; }
+.top-right .acct-wrap.open .acct-menu { animation: bsIn .3s cubic-bezier(.22, 1, .36, 1) both; }
+.top-right .acct-wrap.closing .acct-menu { display: flex; animation: bsOut .2s cubic-bezier(.4, 0, 1, 1) both; pointer-events: none; }
+.top-right .acct-wrap.open .acct-menu > * { animation: bsRow .3s cubic-bezier(.22, 1, .36, 1) backwards; animation-delay: calc(40ms + var(--i, 0) * 22ms); }
+.top-right .acct-menu > :nth-child(2) { --i: 1; } .top-right .acct-menu > :nth-child(3) { --i: 2; } .top-right .acct-menu > :nth-child(4) { --i: 3; }
+.top-right .acct-menu > :nth-child(5) { --i: 4; } .top-right .acct-menu > :nth-child(6) { --i: 5; } .top-right .acct-menu > :nth-child(n+7) { --i: 6; }
 .top-right .acct-menu .acct-who { border-bottom-color: rgba(148, 163, 184, .28); }
 .top-right .acct-menu .btn { border-radius: 99px; background: rgba(255, 255, 255, .6); border-color: rgba(255, 255, 255, .95);
   box-shadow: 0 2px 8px rgba(12, 46, 62, .06), inset 0 1px 0 rgba(255, 255, 255, .9); }
@@ -3655,7 +3666,7 @@ body.dark .top-right .acct-menu { background: linear-gradient(160deg, rgba(30, 4
 body.dark .top-right .acct-menu .btn { background: rgba(255, 255, 255, .06); border-color: rgba(148, 163, 184, .22); color: #e2e8f0; box-shadow: none; }
 body.dark .top-right .acct-menu .btn:hover { background: rgba(255, 255, 255, .12); }
 body.dark .top-right .acct-menu .btn.danger { color: #fca5a5; background: rgba(220, 38, 38, .12); border-color: rgba(248, 113, 113, .3); }
-@media (prefers-reduced-motion: reduce) { .top-right .acct-wrap.open .acct-menu { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .top-right .acct-wrap.open .acct-menu > * { animation: none; } }
 
 /* ==================== CHI TIẾT HỒ SƠ: PHÂN VÙNG NHƯ MÀN HÌNH CHÍNH · GỌN · ÍT CUỘN ==================== */
 .modal-body:has(.rec-layout) { background: linear-gradient(180deg, #f4f7fc 0%, #eef3fb 100%); padding: 12px 14px; }
@@ -5408,7 +5419,7 @@ select:not(.board-sel):not([multiple]):not([size]) { -webkit-appearance: none; a
 <!-- ==================== MÀN HÌNH ĐĂNG NHẬP ==================== -->
 <div id="loginScreen" class="login">
   <div class="login-top-right">
-    <span class="ver-pill-login" id="loginVerBadge">Phiên bản 1.0.26</span>
+    <span class="ver-pill-login" id="loginVerBadge">Phiên bản 1.0.27</span>
     <select id="loginLangSel" data-noi18n class="top-ctrl" aria-label="Ngôn ngữ">
       <option value="vi">VI – Tiếng Việt</option>
       <option value="en">EN – English</option>
@@ -5473,7 +5484,7 @@ select:not(.board-sel):not([multiple]):not([size]) { -webkit-appearance: none; a
     <nav id="nav"></nav>
     <div class="side-acct" id="sideAcct"></div>
     <div class="side-foot">
-      <span class="small muted" id="sideVerLbl" style="font-weight:500">Phiên bản 1.0.26</span>
+      <span class="small muted" id="sideVerLbl" style="font-weight:500">Phiên bản 1.0.27</span>
     </div>
   </aside>
   <div id="sideBackdrop" class="side-backdrop" aria-hidden="true"></div>
@@ -5540,7 +5551,7 @@ select:not(.board-sel):not([multiple]):not([size]) { -webkit-appearance: none; a
   'use strict';
 
   // ==================== 1. HẰNG SỐ & TIỆN ÍCH ====================
-  const APP_VERSION = 'Phiên bản 1.0.26';
+  const APP_VERSION = 'Phiên bản 1.0.27';
   const DB_KEY = 'QLCP_HANDOVER_BETA_03_DB';
   const CFG_KEY = 'QLCP_HANDOVER_BETA_03_CFG';
   const ALL_BOARDS_ID = 0;
@@ -10109,6 +10120,15 @@ select:not(.board-sel):not([multiple]):not([size]) { -webkit-appearance: none; a
 
     const wrap = $('#acctWrap');
     $('#acctBtn').onclick = (e) => { e.stopPropagation(); wrap.classList.toggle('open'); };
+    // Đóng bằng cách nào cũng thu vào mượt rồi mới ẩn
+    { let was = false, t = null;
+      new MutationObserver(() => {
+        const on = wrap.classList.contains('open');
+        if (on === was) return;
+        was = on; clearTimeout(t);
+        wrap.classList.toggle('closing', !on);
+        if (!on) t = setTimeout(() => wrap.classList.remove('closing'), 200);
+      }).observe(wrap, { attributes: true, attributeFilter: ['class'] }); }
     // Điện thoại: tài khoản nằm dưới thanh Chức năng (trong menu bên)
     const sideAcct = $('#sideAcct');
     if (sideAcct) {
@@ -21732,6 +21752,122 @@ select:not(.board-sel):not([multiple]):not([size]) { -webkit-appearance: none; a
     const t = e.target;
     if (t && t.matches && t.matches('select.board-sel') && (e.key === 'Enter' || e.key === ' ' || (e.altKey && e.key === 'ArrowDown'))) { e.preventDefault(); open(t); }
   }, true);
+})();
+</script>
+<script>
+/* Thẻ Ban bay liền mạch giữa menu bên ↔ thanh trên. Nghe lớp trên <body> nên đúng với mọi cách mở / đóng menu, kể cả kéo bằng ngón tay */
+(function () {
+  const B = document.body, H = document.documentElement, $q = (s, r) => (r || document).querySelector(s);
+  const calm = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  if (!B.animate) return;
+  const P = { ic: '.tb-ic', sv: '.tb-ic svg', sm: '.tb-txt small', b: '.tb-txt b', em: '.tb-txt em', cv: '.tb-chev' };
+  const num = (v) => parseFloat(v) || 0;
+  let g = null, els = null, poses = null, an = [], tbAn = null, tm = null, drag = false;
+  const isDesk = () => window.innerWidth > 960 && !H.classList.contains('phone-view');
+  const isOpen = (d) => d ? !B.classList.contains('side-off') : B.classList.contains('nav-open');
+  let last = { d: isDesk(), o: isOpen(isDesk()) };
+
+  function parts(card, x0, y0) { // vị trí từng phần tử, tính từ góc thẻ
+    const c = card.getBoundingClientRect(), o = { x: x0, y: y0, w: c.width, h: c.height, p: {} };
+    for (const k in P) {
+      const e = $q(P[k], card); if (!e) continue;
+      const r = e.getBoundingClientRect(); o.p[k] = { x: r.left - c.left, cy: r.top + r.height / 2 - c.top, w: r.width, h: r.height, fs: num(getComputedStyle(e).fontSize) };
+    }
+    const cs = getComputedStyle(card);
+    o.r = Math.min(num(cs.borderTopLeftRadius), c.height / 2);
+    o.bg = { backgroundImage: cs.backgroundImage, backgroundColor: cs.backgroundColor, boxShadow: cs.boxShadow, border: cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor };
+    return o;
+  }
+  // Đo chỗ đứng cuối cùng của hai thẻ (không phụ thuộc menu đang trượt tới đâu)
+  function measure() {
+    const side = $q('.side'), sb = $q('.side .side-brand'), tb = $q('.main > .top .top-board'), mn = $q('.main');
+    if (!side || !sb || !tb || !mn || !side.offsetWidth) return null;
+    H.classList.add('tb-flying', 'tb-meas');
+    const sr = side.getBoundingClientRect(), a = sb.getBoundingClientRect(), t = tb.getBoundingClientRect(), m = mn.getBoundingClientRect();
+    const S = parts(sb, a.left - sr.left + num(getComputedStyle(side).left), a.top - sr.top + num(getComputedStyle(side).top));
+    const T = parts(tb, t.left - (isDesk() ? m.left : 0), t.top), ts = getComputedStyle(tb);
+    T.pad = { paddingLeft: ts.paddingLeft, paddingRight: ts.paddingRight, borderWidth: ts.borderTopWidth };
+    H.classList.remove('tb-meas');
+    return S.w && T.w ? { side: S, top: T } : null;
+  }
+  function build(m) {
+    const sb = $q('.side .side-brand');
+    g = document.createElement('div'); g.className = 'side-brand tb-fly'; g.setAttribute('aria-hidden', 'true');
+    g.innerHTML = '<i class="fl-bg"></i><i class="fl-bg"></i>';
+    ['.tb-ic', '.tb-txt', '.tb-chev'].forEach(s => { const e = $q(s, sb); if (e) { const c = e.cloneNode(true); c.querySelectorAll('[id]').forEach(x => x.removeAttribute('id')); g.appendChild(c); } });
+    B.appendChild(g);
+    els = { box: g, bs: g.children[0], bt: g.children[1] };
+    Object.assign(els.bs.style, m.side.bg); Object.assign(els.bt.style, m.top.bg);
+    for (const k in P) { const e = $q(P[k], g); if (e) els[k] = e; }
+    const N = {}; for (const k in P) if (els[k]) { const c = getComputedStyle(els[k]); N[k] = { w: num(c.width), h: num(c.height), fs: num(c.fontSize) }; }
+    const pose = (q, isSide) => {
+      const f = { box: { transform: `translate(${q.x}px, ${q.y}px)`, width: q.w + 'px', height: q.h + 'px', borderRadius: q.r + 'px' }, bs: { opacity: isSide ? 1 : 0 }, bt: { opacity: isSide ? 0 : 1 } };
+      const at = (k, s, v) => ({ transform: `translate(${v.x}px, ${v.cy - N[k].h * s / 2}px) scale(${s})` });
+      const p = q.p;
+      if (els.ic && p.ic) { const s = p.ic.w / N.ic.w; f.ic = at('ic', s, p.ic); if (els.sv && p.sv) f.sv = { transform: `scale(${p.sv.w / N.sv.w / s})` }; }
+      if (els.sm && p.sm) f.sm = at('sm', p.sm.fs / N.sm.fs, p.sm);
+      if (els.b && p.b) { const s = p.b.fs / N.b.fs; f.b = Object.assign(at('b', s, p.b), { width: p.b.w / s + 'px' }); }
+      if (els.em) f.em = p.em ? Object.assign(at('em', 1, p.em), { opacity: 1 }) : Object.assign(at('em', .8, { x: p.b.x, cy: p.b.cy + p.b.h * .7 }), { opacity: 0 });
+      if (els.cv && p.cv) f.cv = at('cv', p.cv.w / N.cv.w, p.cv);
+      return f;
+    };
+    poses = { side: pose(m.side, true), top: pose(m.top, false) };
+  }
+  const snap = () => { // đang bay dở: lấy đúng hình dáng hiện tại để đổi hướng không giật
+    const f = {};
+    for (const k in poses.side) { const c = getComputedStyle(els[k]); f[k] = {}; for (const a in poses.side[k]) f[k][a] = c[a]; }
+    return f;
+  };
+  function run(from, to, toSide, o) {
+    an.forEach(a => a.cancel()); an = [];
+    for (const k in to) {
+      const a = from[k] || to[k], b = to[k]; let kf = [a, b];
+      // Nền mới hiện trước, nền cũ tắt sau → giữa đường thẻ không bị trong suốt; dòng vai trò chỉ hiện ở nửa phía menu
+      if (k === 'bs' || k === 'bt') kf = b.opacity ? [{ opacity: a.opacity }, { opacity: 1, offset: .6 }, { opacity: 1 }] : [{ opacity: a.opacity }, { opacity: a.opacity, offset: .4 }, { opacity: 0 }];
+      else if (k === 'em') { const mid = toSide ? { opacity: a.opacity, offset: .35 } : { opacity: 0, offset: .4 }; kf = [a, mid, b]; }
+      an.push(els[k].animate(kf, Object.assign({ fill: 'both' }, o)));
+    }
+  }
+  function stop() {
+    clearTimeout(tm); an.forEach(a => a.cancel()); an = []; if (tbAn) { tbAn.cancel(); tbAn = null; }
+    if (g) { g.remove(); g = null; } drag = false;
+    if (H.classList.contains('tb-flying')) {
+      H.classList.add('tb-land'); H.classList.remove('tb-flying'); void B.offsetWidth;
+      requestAnimationFrame(() => requestAnimationFrame(() => H.classList.remove('tb-land')));
+    }
+  }
+  function begin() { const m = measure(); if (!m) { stop(); return null; } build(m); return m; }
+  function fly(open, d, released) {
+    const tb = $q('.main > .top .top-board'), w0 = tb ? tb.getBoundingClientRect().width : 0;
+    let from = null; clearTimeout(tm);
+    if (g) from = snap();
+    if (tbAn) { tbAn.cancel(); tbAn = null; }
+    const old = g, m = begin(); if (old) old.remove(); if (!m) return;
+    const dur = d ? 460 : released ? 380 : open ? 520 : 340, ez = d || open || released ? 'cubic-bezier(.32, .72, 0, 1)' : 'cubic-bezier(.4, 0, .6, 1)';
+    run(from || (open ? poses.top : poses.side), open ? poses.side : poses.top, open, { duration: dur, easing: ez });
+    if (d) { // chỗ trống của thẻ trên thanh trên nở ra / khép lại cùng nhịp, các nút bên cạnh trượt theo
+      const no = { maxWidth: '0px', paddingLeft: '0px', paddingRight: '0px', borderWidth: '0px', marginRight: '-8px' }, full = Object.assign({ maxWidth: m.top.w + 'px', marginRight: '0px' }, m.top.pad);
+      const cur = Object.assign({}, w0 > 1 ? full : no, { maxWidth: w0 + 'px' });
+      tbAn = $q('.main > .top .top-board').animate([cur, open ? no : full], { duration: dur, easing: ez, fill: 'both' });
+    }
+    const me = g; an[0].onfinish = () => { if (g === me) stop(); };
+    tm = setTimeout(() => { if (g === me) stop(); }, dur + 250);
+  }
+  function tick() {
+    const d = isDesk(), o = isOpen(d), sh = $q('#appShell');
+    if (calm.matches || !sh || sh.classList.contains('hidden')) { if (g) stop(); last = { d, o }; return; }
+    if (B.classList.contains('menu-dragging')) {
+      if (!drag) { stop(); if (!begin()) return; run(poses.top, poses.side, true, { duration: 1000, easing: 'linear' }); an.forEach(a => a.pause()); drag = true; }
+      const v = B.style.getPropertyValue('--mp'), p = v === '' ? (last.o ? 1 : 0) : num(v);
+      an.forEach(a => { a.currentTime = p * 1000; });
+      return;
+    }
+    if (drag) { drag = false; last = { d, o }; fly(o, d, true); return; }
+    if (d !== last.d) { if (g) stop(); last = { d, o }; return; }
+    if (o !== last.o) { last = { d, o }; fly(o, d, false); }
+  }
+  new MutationObserver(tick).observe(B, { attributes: true, attributeFilter: ['class', 'style'] });
+  window.addEventListener('resize', () => { if (g && !drag) stop(); });
 })();
 </script>
 <!-- Công cụ Xem trước · Chỉnh sửa · Xuất Tờ trình Word (mã hóa base64, mở trong khung riêng từ Chi tiết mục con của gói thầu) -->

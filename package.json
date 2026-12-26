@@ -1,6 +1,6 @@
 {
   "name": "giao-nhan-ho-so-railway",
-  "version": "1.0.26",
+  "version": "1.0.27",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
