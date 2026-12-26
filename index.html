@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#17708e">
-<title>Giao nhận hồ sơ – Hành chính (Phiên bản 1.0.25)</title>
+<title>Giao nhận hồ sơ – Hành chính (Phiên bản 1.0.26)</title>
 <style>
 /* ==================== 1. BIẾN GIAO DIỆN & NỀN TỔNG THỂ ==================== */
 :root {
@@ -3529,15 +3529,12 @@ button.p-step.pick:active { transform: scale(.97); }
 .ho-stats .ho-stat.on.on .hs-u, .ho-stats .ho-stat.on.on .hs-pct { opacity: .85; }
 .ho-stats .ho-stat.on.on .hs-bar { background: rgba(255, 255, 255, .28); }
 .ho-stats .ho-stat.on.on .hs-bar > span { background: #fff; }
-/* Rê chuột vào thẻ thống kê: phóng to nhẹ cả ô, nhuốm màu của mục */
+/* Rê chuột vào thẻ thống kê: phóng to nhẹ cả ô, không đổi màu */
 @media (hover: hover) {
-  .ho-stats .ho-stat.ho-stat { position: relative; transition: transform .22s cubic-bezier(.22, 1, .36, 1), box-shadow .2s, border-color .16s, background-color .16s, filter .16s; }
+  .ho-stats .ho-stat.ho-stat { position: relative; transition: transform .22s cubic-bezier(.22, 1, .36, 1), box-shadow .2s, border-color .16s, background-color .16s; }
   .ho-stats .ho-stat.ho-stat.ho-stat:hover { transform: scale(1.06); z-index: 3; box-shadow: 0 8px 20px rgba(15, 23, 42, .14); }
   .ho-stats .ho-stat.ho-stat.ho-stat:active { transform: scale(1.02); }
-  .ho-stats .ho-stat:not(.on):hover { background: color-mix(in srgb, var(--st-c) 9%, var(--surface)); border-color: color-mix(in srgb, var(--st-c) 55%, transparent); border-top-color: var(--st-c); }
-  .ho-stats .ho-stat:not(.on):hover .hs-l { color: var(--st-c); }
   .ho-stats .ho-stat .hs-v { display: inline-block; }
-  .ho-stats .ho-stat.on.on:hover { filter: brightness(1.06); }
 }
 
 /* ==================== MÀN HÌNH CHÍNH: PHÂN VÙNG RÕ RÀNG (Tổng quan · Lọc theo khâu · Danh sách) ==================== */
@@ -3575,7 +3572,6 @@ body.dark .hz-tt .hz-cur, body.dark .hz-tt #hoListCnt { color: #8fd8cf; }
 /* ==================== BỎ TẤT CẢ ĐƯỜNG KẺ MÀU — thay bằng nền nhạt / viền trung tính ==================== */
 /* Thẻ thống kê: không vạch màu trên đầu, không thanh tiến độ (đã có số % ) */
 .ho-stat { border-top: 1px solid var(--line) !important; }
-.ho-stats .ho-stat:not(.on):hover { border-color: var(--line-strong) !important; }
 .ho-stats .ho-stat.on { border-color: transparent !important; }
 .hs-bar { display: none !important; }
 /* Dòng Hồ sơ: bỏ vạch màu đầu dòng (máy tính & điện thoại) → phân biệt bằng nền màu nhạt */
@@ -5344,6 +5340,18 @@ body.dark .zc-sla.late { color: #fca5a5; background: rgba(220, 38, 38, .2); }
 .bs-menu button.on .bs-ok { visibility: visible; }
 .bs-menu button.on .bs-ic { background: var(--brand); color: #fff; }
 .bs-menu .bs-sep { height: 1px; margin: 3px 6px; background: var(--line); }
+/* Menu chọn Ban: trượt ra từ thẻ khi mở, thu vào thẻ khi đóng; các dòng hiện nối nhau; mũi tên xoay theo */
+.bs-menu { --bs-dy: -14px; transform-origin: 50% 0; animation: bsIn .3s cubic-bezier(.22, 1, .36, 1) both; }
+.bs-menu.up { --bs-dy: 14px; transform-origin: 50% 100%; }
+.bs-menu.out { animation: bsOut .2s cubic-bezier(.4, 0, 1, 1) both; pointer-events: none; }
+.bs-menu > * { animation: bsRow .3s cubic-bezier(.22, 1, .36, 1) both; animation-delay: calc(40ms + var(--i, 0) * 22ms); }
+.bs-menu.out > * { animation: none; }
+@keyframes bsIn { from { opacity: 0; transform: translateY(var(--bs-dy)) scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes bsOut { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(var(--bs-dy)) scale(.94); } }
+@keyframes bsRow { from { opacity: 0; transform: translateY(calc(var(--bs-dy) * .6)); } to { opacity: 1; transform: none; } }
+.side-brand .tb-chev, .top-board .tb-chev { transition: transform .28s cubic-bezier(.22, 1, .36, 1); }
+.bs-on > .tb-chev { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .bs-menu > * { animation-delay: 0s; } }
 
 /* ===== HẠN CHẾ CHỮ ĐẬM: tiêu đề & số liệu chính đậm vừa (600), còn lại độ dày trung bình (500) ===== */
 b, strong { font-weight: 600; }
@@ -5400,7 +5408,7 @@ select:not(.board-sel):not([multiple]):not([size]) { -webkit-appearance: none; a
 <!-- ==================== MÀN HÌNH ĐĂNG NHẬP ==================== -->
 <div id="loginScreen" class="login">
   <div class="login-top-right">
-    <span class="ver-pill-login" id="loginVerBadge">Phiên bản 1.0.25</span>
+    <span class="ver-pill-login" id="loginVerBadge">Phiên bản 1.0.26</span>
     <select id="loginLangSel" data-noi18n class="top-ctrl" aria-label="Ngôn ngữ">
       <option value="vi">VI – Tiếng Việt</option>
       <option value="en">EN – English</option>
@@ -5465,7 +5473,7 @@ select:not(.board-sel):not([multiple]):not([size]) { -webkit-appearance: none; a
     <nav id="nav"></nav>
     <div class="side-acct" id="sideAcct"></div>
     <div class="side-foot">
-      <span class="small muted" id="sideVerLbl" style="font-weight:500">Phiên bản 1.0.25</span>
+      <span class="small muted" id="sideVerLbl" style="font-weight:500">Phiên bản 1.0.26</span>
     </div>
   </aside>
   <div id="sideBackdrop" class="side-backdrop" aria-hidden="true"></div>
@@ -5532,7 +5540,7 @@ select:not(.board-sel):not([multiple]):not([size]) { -webkit-appearance: none; a
   'use strict';
 
   // ==================== 1. HẰNG SỐ & TIỆN ÍCH ====================
-  const APP_VERSION = 'Phiên bản 1.0.25';
+  const APP_VERSION = 'Phiên bản 1.0.26';
   const DB_KEY = 'QLCP_HANDOVER_BETA_03_DB';
   const CFG_KEY = 'QLCP_HANDOVER_BETA_03_CFG';
   const ALL_BOARDS_ID = 0;
@@ -21654,7 +21662,10 @@ select:not(.board-sel):not([multiple]):not([size]) { -webkit-appearance: none; a
   let menu = null, src = null, openedAt = 0;
   function close(refocus) {
     if (!menu) return;
-    menu.remove(); menu = null;
+    const m = menu; menu = null;
+    m.classList.add('out'); m.setAttribute('aria-hidden', 'true');
+    m.addEventListener('animationend', e => { if (e.target === m) m.remove(); }); setTimeout(() => m.remove(), 320); // thu vào xong mới gỡ
+    document.querySelectorAll('.bs-on').forEach(x => x.classList.remove('bs-on'));
     document.removeEventListener('pointerdown', outside, true);
     window.removeEventListener('resize', onWin); window.removeEventListener('scroll', onWin, true);
     if (refocus && src && document.contains(src)) src.focus({ preventScroll: true });
@@ -21690,7 +21701,9 @@ select:not(.board-sel):not([multiple]):not([size]) { -webkit-appearance: none; a
     const host = sel.parentElement || sel, r = host.getBoundingClientRect(), mw = menu.offsetWidth, mh = menu.offsetHeight;
     let left = Math.min(Math.max(8, r.left), window.innerWidth - mw - 8);
     let top = r.bottom + 6;
-    if (top + mh > window.innerHeight - 8 && r.top - mh - 6 > 8) top = r.top - mh - 6;
+    if (top + mh > window.innerHeight - 8 && r.top - mh - 6 > 8) { top = r.top - mh - 6; menu.classList.add('up'); }
+    Array.from(menu.children).forEach((x, i) => x.style.setProperty('--i', Math.min(i, 10)));
+    host.classList.add('bs-on');
     menu.style.left = left + 'px'; menu.style.top = Math.max(8, top) + 'px';
     menu.style.minWidth = Math.max(220, r.width) + 'px';
     (menu.querySelector('button.on') || menu.querySelector('button')).focus({ preventScroll: true });
