@@ -999,7 +999,7 @@ body.dark .top-board .tb-chev { color: #a5b4fc; }
   transition: transform .14s, box-shadow .14s, border-color .14s;
 }
 .ho-stat:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(15, 23, 42, .08); }
-.ho-stat.on { border-color: var(--st-c); box-shadow: 0 0 0 2px color-mix(in srgb, var(--st-c) 24%, transparent); }
+.ho-stat.on { border-color: var(--st-c); }
 .ho-stat.urgent { --st-c: #dc2626; background: linear-gradient(180deg, #fff5f5 0%, var(--surface) 60%); }
 .hs-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .hs-l { font-size: 12px; font-weight: 500; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -3524,20 +3524,20 @@ button.p-step.pick:active { transform: scale(.97); }
     .qp-save-row{display:flex;justify-content:flex-end;margin-top:8px}
     @media (max-width:760px){.qp-save-row .btn{width:100%;height:38px;font-size:13px}}
 /* Thẻ thống kê đang chọn: tô đặc màu để tạo tương phản rõ */
-.ho-stats .ho-stat.on.on { background: var(--st-c); border-color: var(--st-c); box-shadow: 0 8px 22px color-mix(in srgb, var(--st-c) 38%, transparent), 0 0 0 2px color-mix(in srgb, var(--st-c) 30%, transparent); transform: translateY(-2px); }
+.ho-stats .ho-stat.on.on { background: var(--st-c); border-color: var(--st-c); box-shadow: 0 1px 3px rgba(15, 23, 42, .1); transform: none; } /* ô đang chọn: nền màu, không viền / bóng phát sáng */
 .ho-stats .ho-stat.on.on .hs-l, .ho-stats .ho-stat.on.on .hs-v, .ho-stats .ho-stat.on.on .hs-u, .ho-stats .ho-stat.on.on .hs-pct, .ho-stats .ho-stat.on.on .hs-p { color: #fff; }
 .ho-stats .ho-stat.on.on .hs-u, .ho-stats .ho-stat.on.on .hs-pct { opacity: .85; }
 .ho-stats .ho-stat.on.on .hs-bar { background: rgba(255, 255, 255, .28); }
 .ho-stats .ho-stat.on.on .hs-bar > span { background: #fff; }
-.ho-stats .ho-stat.on.on:hover { transform: translateY(-2px); }
-/* Rê chuột vào thẻ thống kê: nhuốm màu của mục, viền và bóng cùng màu */
+/* Rê chuột vào thẻ thống kê: phóng to nhẹ cả ô, nhuốm màu của mục */
 @media (hover: hover) {
-  .ho-stats .ho-stat:not(.on) { transition: transform .16s, box-shadow .16s, border-color .16s, background-color .16s; }
-  .ho-stats .ho-stat:not(.on):hover { background: color-mix(in srgb, var(--st-c) 9%, var(--surface)); border-color: color-mix(in srgb, var(--st-c) 55%, transparent); border-top-color: var(--st-c); box-shadow: 0 10px 24px color-mix(in srgb, var(--st-c) 22%, transparent); transform: translateY(-3px); }
+  .ho-stats .ho-stat.ho-stat { position: relative; transition: transform .22s cubic-bezier(.22, 1, .36, 1), box-shadow .2s, border-color .16s, background-color .16s, filter .16s; }
+  .ho-stats .ho-stat.ho-stat.ho-stat:hover { transform: scale(1.06); z-index: 3; box-shadow: 0 8px 20px rgba(15, 23, 42, .14); }
+  .ho-stats .ho-stat.ho-stat.ho-stat:active { transform: scale(1.02); }
+  .ho-stats .ho-stat:not(.on):hover { background: color-mix(in srgb, var(--st-c) 9%, var(--surface)); border-color: color-mix(in srgb, var(--st-c) 55%, transparent); border-top-color: var(--st-c); }
   .ho-stats .ho-stat:not(.on):hover .hs-l { color: var(--st-c); }
-  .ho-stats .ho-stat:not(.on):hover .hs-v { transform: scale(1.08); }
-  .ho-stats .ho-stat .hs-v { display: inline-block; transform-origin: left bottom; transition: transform .16s; }
-  .ho-stats .ho-stat.on.on:hover { filter: brightness(1.06); box-shadow: 0 12px 28px color-mix(in srgb, var(--st-c) 45%, transparent), 0 0 0 2px color-mix(in srgb, var(--st-c) 30%, transparent); }
+  .ho-stats .ho-stat .hs-v { display: inline-block; }
+  .ho-stats .ho-stat.on.on:hover { filter: brightness(1.06); }
 }
 
 /* ==================== MÀN HÌNH CHÍNH: PHÂN VÙNG RÕ RÀNG (Tổng quan · Lọc theo khâu · Danh sách) ==================== */
